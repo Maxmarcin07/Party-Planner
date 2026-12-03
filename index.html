@@ -1,0 +1,2282 @@
+<!DOCTYPE html>
+<html lang="de" class="h-full bg-slate-950 text-slate-100 dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#020617">
+    <title>Party Planner App</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#f0fdf4',
+                            100: '#dcfce7',
+                            500: '#22c55e',
+                            600: '#16a34a',
+                            700: '#15803d',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #0f172a; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+        .glass { background: rgba(30, 41, 59, 0.72); backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.08); }
+        .vip-badge { background: linear-gradient(135deg, #f59e0b 0%, #fbbf24 50%, #d97706 100%); color: #000; font-weight: 800; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-fade { animation: fadeIn 0.25s ease-out forwards; }
+    </style>
+</head>
+<body class="h-full flex flex-col antialiased selection:bg-emerald-500 selection:text-white min-h-screen bg-slate-950 text-slate-100">
+
+    <!-- TOAST NOTIFICATION -->
+    <div id="toastNotification" class="fixed bottom-5 right-5 z-50 hidden pointer-events-none bg-slate-800 border border-emerald-500/40 text-white px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-3 text-xs font-semibold animate-fade">
+        <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-400 text-base"></i>
+        <span id="toastText">Gespeichert!</span>
+    </div>
+
+    <!-- TOP NAVIGATION BAR -->
+    <header class="sticky top-0 z-40 glass border-b border-slate-800 px-4 py-3">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center space-x-3 cursor-pointer" onclick="switchView('hub')">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-500 to-teal-400 flex items-center justify-center text-slate-950 font-black text-xl shadow-lg shadow-emerald-500/20">
+                    <i class="fa-solid fa-champagne-glasses"></i>
+                </div>
+                <div>
+                    <h1 id="appPartyTitle" class="text-base sm:text-lg font-bold leading-tight tracking-tight text-white flex items-center gap-2">
+                        <span>Party Planner App</span>
+                    </h1>
+                    <p id="appPartySub" class="text-[11px] text-slate-400 flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span>
+                        <span id="syncStatusText">App Bereit</span>
+                    </p>
+                </div>
+            </div>
+
+            <div class="flex items-center flex-wrap gap-2">
+                <button type="button" id="navBtnHub" onclick="switchView('hub')" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold px-3 py-1.5 rounded-xl border border-slate-700 transition flex items-center gap-1.5 cursor-pointer">
+                    <i class="fa-solid fa-house text-amber-400"></i> <span class="hidden sm:inline">Hauptmenü</span>
+                </button>
+
+                <button type="button" onclick="openNewPartyWizard()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3 py-1.5 rounded-xl transition shadow-md flex items-center gap-1.5 cursor-pointer">
+                    <i class="fa-solid fa-plus"></i> Neue Party
+                </button>
+
+                <div id="activePartyNavGroup" class="hidden bg-slate-800/90 p-1 rounded-xl border border-slate-700/60 flex items-center space-x-1">
+                    <button type="button" id="navBtnGuest" onclick="switchView('guest')" class="nav-tab px-3 py-1 text-xs font-semibold rounded-lg transition bg-emerald-500 text-slate-950 shadow cursor-pointer">
+                        <i class="fa-solid fa-user-group mr-1"></i> Gäste
+                    </button>
+                    <button type="button" id="navBtnBouncer" onclick="switchView('bouncer')" class="nav-tab px-3 py-1 text-xs font-semibold rounded-lg transition text-slate-300 hover:text-white hover:bg-slate-700 cursor-pointer">
+                        <i class="fa-solid fa-shield-halved mr-1"></i> Türsteher
+                    </button>
+                    <button type="button" id="navBtnAdmin" onclick="switchView('admin')" class="nav-tab px-3 py-1 text-xs font-semibold rounded-lg transition text-slate-300 hover:text-white hover:bg-slate-700 cursor-pointer">
+                        <i class="fa-solid fa-sliders mr-1"></i> Admin
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- LIVE ANNOUNCEMENT BANNER -->
+    <div id="liveAnnouncementBar" class="hidden bg-gradient-to-r from-amber-500 to-rose-500 text-slate-950 px-4 py-2 text-sm font-bold shadow-inner transition-all">
+        <div class="max-w-7xl mx-auto flex items-center justify-between gap-2 w-full">
+            <div class="flex items-center gap-2 truncate">
+                <i class="fa-solid fa-bullhorn animate-bounce text-slate-950 text-base"></i>
+                <span id="liveAnnouncementText" class="truncate">Wichtige Durchsage des Gastgebers!</span>
+            </div>
+            <button type="button" onclick="clearAnnouncement()" class="text-xs bg-slate-950/20 hover:bg-slate-950/30 px-2 py-0.5 rounded-lg cursor-pointer">✕</button>
+        </div>
+    </div>
+
+    <!-- MAIN CONTAINER -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
+
+        <div id="setupWarning" class="hidden glass rounded-3xl p-6 border border-rose-500/40 text-sm text-rose-300 space-y-1">
+            <p class="font-bold text-rose-400"><i class="fa-solid fa-triangle-exclamation mr-2"></i>Datenbank nicht verbunden</p>
+            <p class="text-xs text-slate-300">Trage oben in der Datei <code>index.html</code> bei <code>SUPABASE_URL</code> und <code>SUPABASE_KEY</code> deine Werte aus Supabase ein (siehe Anleitung).</p>
+        </div>
+
+        <!-- VIEW 0: HAUPTMENÜ / PARTY HUB -->
+        <section id="viewHub" class="space-y-6 animate-fade">
+            <div class="glass rounded-3xl p-6 sm:p-10 border border-slate-800 bg-gradient-to-br from-slate-900 via-slate-900 to-slate-950 shadow-2xl flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
+                <div class="space-y-2">
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                        <i class="fa-solid fa-layer-group"></i> Event Control Center
+                    </span>
+                    <h1 class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">Deine Party-Übersicht</h1>
+                    <p class="text-slate-400 text-xs sm:text-sm max-w-xl">Verwalte Einladungen, QR-Tickets, Türsteher-Scanner, Musikwünsche, Sitzpläne und Finanzen für all deine Events.</p>
+                </div>
+                <div class="flex flex-wrap gap-3">
+                    <label class="bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs px-4 py-3.5 rounded-2xl border border-slate-700 transition flex items-center gap-2 cursor-pointer">
+                        <i class="fa-solid fa-upload text-amber-400"></i> Import
+                        <input type="file" accept=".json" class="hidden" onchange="importBackupJSON(event)">
+                    </label>
+                    <button type="button" onclick="exportBackupJSON()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs px-4 py-3.5 rounded-2xl border border-slate-700 transition flex items-center gap-2 cursor-pointer">
+                        <i class="fa-solid fa-download text-emerald-400"></i> Backup
+                    </button>
+                    <button type="button" onclick="openNewPartyWizard()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm px-6 py-3.5 rounded-2xl shadow-lg shadow-emerald-600/20 transition transform active:scale-95 flex items-center gap-2 cursor-pointer">
+                        <i class="fa-solid fa-plus text-base"></i> Neue Party erstellen
+                    </button>
+                </div>
+            </div>
+
+            <div class="space-y-4">
+                <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-calendar-days text-emerald-400"></i> Aktive Events
+                </h3>
+                <div id="partyHubGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+            </div>
+        </section>
+
+        <!-- VIEW 1: GÄSTEANSICHT -->
+        <section id="viewGuest" class="hidden space-y-6 animate-fade">
+            <div id="heroCard" class="relative overflow-hidden rounded-3xl p-6 sm:p-10 border border-slate-700/50 bg-gradient-to-br from-slate-800 via-slate-900 to-slate-950 shadow-2xl">
+                <div class="absolute -right-10 -bottom-10 w-60 h-60 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
+                <div class="relative z-10 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
+                    <div class="space-y-3 max-w-2xl">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span id="heroCategory" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                                <i class="fa-solid fa-sparkles"></i> Offizielle Einladung
+                            </span>
+                            <span id="heroGuestStatsBadge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700">
+                                <i class="fa-solid fa-users text-emerald-400"></i> 0 Personen zugesagt
+                            </span>
+                        </div>
+                        <h1 id="heroTitle" class="text-3xl sm:text-5xl font-extrabold tracking-tight text-white leading-tight">Party Titel</h1>
+                        <p id="heroDescription" class="text-slate-300 text-sm sm:text-base leading-relaxed">Beschreibung</p>
+                        
+                        <div class="flex flex-wrap gap-3 pt-2 text-xs sm:text-sm text-slate-300">
+                            <div class="flex items-center gap-2 bg-slate-800/80 px-3 py-2 rounded-xl border border-slate-700">
+                                <i class="fa-solid fa-calendar-day text-emerald-400"></i>
+                                <span id="heroDate">--.--.----</span>
+                            </div>
+                            <div class="flex items-center gap-2 bg-slate-800/80 px-3 py-2 rounded-xl border border-slate-700">
+                                <i class="fa-solid fa-location-dot text-emerald-400"></i>
+                                <span id="heroLocation">Adresse</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="w-full md:w-auto bg-slate-800/90 border border-slate-700 p-4 rounded-2xl flex flex-col items-center justify-center min-w-[230px] shadow-lg">
+                        <span id="countdownLabel" class="text-xs text-slate-400 uppercase tracking-widest font-semibold mb-2">Startet in</span>
+                        <div id="partyCountdown" class="flex items-center gap-2 text-center text-white font-black text-2xl">
+                            <div><span id="cdDays">00</span><span class="text-[10px] block text-slate-400 font-normal">Tage</span></div>:
+                            <div><span id="cdHours">00</span><span class="text-[10px] block text-slate-400 font-normal">Std</span></div>:
+                            <div><span id="cdMins">00</span><span class="text-[10px] block text-slate-400 font-normal">Min</span></div>:
+                            <div><span id="cdSecs">00</span><span class="text-[10px] block text-slate-400 font-normal">Sek</span></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-8 pt-6 border-t border-slate-800 flex flex-wrap gap-3">
+                    <button type="button" onclick="copyPartyInviteLink()" class="bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 text-xs font-semibold px-4 py-2.5 rounded-xl border border-emerald-500/30 transition flex items-center gap-2 cursor-pointer">
+                        <i class="fa-solid fa-share-nodes text-emerald-400"></i> Einladungs-Link kopieren
+                    </button>
+                    <button type="button" onclick="downloadCalendarICS()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs px-4 py-2.5 rounded-xl border border-slate-700 transition flex items-center gap-2 cursor-pointer">
+                        <i class="fa-solid fa-calendar-plus text-emerald-400"></i> Kalender (.ics)
+                    </button>
+                    <button type="button" onclick="openMapsLocation()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs px-4 py-2.5 rounded-xl border border-slate-700 transition flex items-center gap-2 cursor-pointer">
+                        <i class="fa-solid fa-map-location-dot text-emerald-400"></i> Google Maps
+                    </button>
+                    <button type="button" onclick="openWhatsappGroup()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs px-4 py-2.5 rounded-xl border border-slate-700 transition flex items-center gap-2 cursor-pointer">
+                        <i class="fa-brands fa-whatsapp text-emerald-400"></i> WhatsApp Gruppe
+                    </button>
+                    <button type="button" onclick="openMuttizettelModal()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs px-4 py-2.5 rounded-xl border border-slate-700 transition flex items-center gap-2 cursor-pointer">
+                        <i class="fa-solid fa-file-signature text-amber-400"></i> Muttizettel (U18)
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div class="lg:col-span-2 glass rounded-3xl p-6 sm:p-8 space-y-6">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-4">
+                        <div>
+                            <h2 class="text-xl font-bold text-white flex items-center gap-2">
+                                <i class="fa-solid fa-pen-to-square text-emerald-400"></i> Zu- / Absage
+                            </h2>
+                            <p class="text-xs text-slate-400">Die ersten 5 Zusagen erhalten automatisch das 🏆 Early Bird VIP-Badge!</p>
+                        </div>
+                        <span class="text-xs bg-slate-800 text-emerald-400 px-3 py-1 rounded-full border border-slate-700 font-semibold" id="entryFeeBadge">
+                            Eintritt frei
+                        </span>
+                    </div>
+
+                    <form id="rsvpForm" onsubmit="handleRSVPSubmit(event)" class="space-y-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-medium text-slate-300 mb-1">Dein Vor- & Nachname *</label>
+                                <input type="text" id="rsvpName" required placeholder="z.B. Max Mustermann" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-300 mb-1">Status *</label>
+                                <select id="rsvpStatus" required onchange="toggleRSVPFields()" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                    <option value="attending">Ich komme gerne! 🎉</option>
+                                    <option value="maybe">Vielleicht / Unsicher ❓</option>
+                                    <option value="declined">Kann leider nicht 😢</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div id="rsvpAttendingDetails" class="space-y-4">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-300 mb-1">Geplante Ankunftszeit</label>
+                                    <input type="time" id="rsvpETA" value="19:00" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-300 mb-1">Ernährung & Allergien</label>
+                                    <select id="rsvpDiet" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                        <option value="Allesesser">Allesesser 🥩</option>
+                                        <option value="Vegetarisch">Vegetarisch 🧀</option>
+                                        <option value="Vegan">Vegan 🌿</option>
+                                        <option value="Glutenfrei">Glutenfrei 🌾</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="border border-slate-800 rounded-2xl p-4 bg-slate-900/50 space-y-3">
+                                <label class="block text-xs font-semibold text-slate-300 flex items-center justify-between">
+                                    <span><i class="fa-solid fa-user-plus text-emerald-400 mr-1"></i> Begleitpersonen (Plus-Ones)</span>
+                                    <button type="button" onclick="addPlusOneInput()" class="text-xs text-emerald-400 hover:underline font-bold cursor-pointer">+ Person hinzufügen</button>
+                                </label>
+                                <div id="plusOneContainer" class="space-y-2"></div>
+                            </div>
+
+                            <div class="border border-slate-800 rounded-2xl p-4 bg-slate-900/50 space-y-2">
+                                <label class="block text-xs font-semibold text-slate-300">
+                                    <i class="fa-solid fa-utensils text-emerald-400 mr-1"></i> Mitbring-Buffet (Freiwillig)
+                                </label>
+                                <input type="text" id="rsvpBuffet" placeholder="z.B. Nudelsalat, Tortilla-Chips, Brownies..." class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            </div>
+                        </div>
+
+                        <button type="submit" class="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold py-3 px-6 rounded-xl shadow-lg transition transform active:scale-95 flex items-center justify-center gap-2 cursor-pointer">
+                            <i class="fa-solid fa-ticket"></i> Anmeldung absenden & QR-Ticket öffnen
+                        </button>
+                    </form>
+                </div>
+
+                <div class="space-y-6">
+                    <div class="glass rounded-3xl p-6 space-y-4">
+                        <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                            <i class="fa-solid fa-qrcode text-emerald-400"></i> Mein Ticket abrufen
+                        </h3>
+                        <p class="text-xs text-slate-400">Schon angemeldet? Suche deinen Namen für deinen QR-Code.</p>
+                        <div class="relative">
+                            <input type="text" id="searchTicketInput" onkeyup="filterTicketNames()" placeholder="Deinen Namen eingeben..." class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            <div id="ticketSearchResults" class="hidden absolute left-0 right-0 top-full mt-1 bg-slate-800 border border-slate-700 rounded-xl overflow-hidden z-20 shadow-xl max-h-48 overflow-y-auto"></div>
+                        </div>
+                    </div>
+
+                    <div class="glass rounded-3xl p-6 space-y-3">
+                        <h3 class="text-md font-bold text-white flex items-center gap-2">
+                            <i class="fa-solid fa-basket-shopping text-emerald-400"></i> Buffet-Übersicht
+                        </h3>
+                        <ul id="buffetList" class="space-y-2 text-xs text-slate-300 max-h-52 overflow-y-auto pr-1">
+                            <li class="text-slate-500 italic">Noch keine Mitbringsel eingetragen.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CONFESSION WALL -->
+            <div class="glass rounded-3xl p-6 sm:p-8 space-y-6 border border-rose-500/20">
+                <div class="border-b border-slate-800 pb-4">
+                    <h2 class="text-xl font-bold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-user-secret text-rose-400"></i> Confession Wall & Party-Gerüchte
+                    </h2>
+                    <p class="text-xs text-slate-400">Poste Beichten, Vorfreude oder Insider-Witze (optional vollkommen anonym)!</p>
+                </div>
+
+                <form onsubmit="handleAddConfession(event)" class="bg-slate-900/60 p-4 rounded-2xl border border-slate-800">
+                    <div class="flex flex-col sm:flex-row gap-3">
+                        <input type="text" id="confessionAuthor" placeholder="Name (leer = Anonym)" class="bg-slate-900 border border-slate-700 text-xs rounded-xl px-3.5 py-2.5 text-white outline-none sm:w-56">
+                        <input type="text" id="confessionText" required placeholder="Schreib etwas Lustiges zur Party..." class="bg-slate-900 border border-slate-700 text-xs rounded-xl px-3.5 py-2.5 text-white outline-none flex-1">
+                        <button type="submit" class="bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs px-5 py-2.5 rounded-xl transition shrink-0 cursor-pointer">
+                            Posten 🔥
+                        </button>
+                    </div>
+                </form>
+
+                <div id="confessionsContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+            </div>
+
+            <!-- SONG WISHES -->
+            <div class="glass rounded-3xl p-6 sm:p-8 space-y-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+                    <div>
+                        <h2 class="text-xl font-bold text-white flex items-center gap-2">
+                            <i class="fa-solid fa-music text-emerald-400"></i> DJ-Musikwünsche & Live-Voting
+                        </h2>
+                        <p class="text-xs text-slate-400">Wünsche dir Songs und vote deine Favoriten nach oben!</p>
+                    </div>
+                    <form onsubmit="handleAddSongWish(event)" class="flex gap-2 w-full sm:w-auto">
+                        <input type="text" id="songWishInput" required placeholder="Titel - Interpret..." class="bg-slate-900 border border-slate-700 text-sm rounded-xl px-3.5 py-2 text-white outline-none flex-1 sm:w-64">
+                        <button type="submit" class="bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs px-4 py-2 rounded-xl transition shrink-0 cursor-pointer">
+                            Wünschen
+                        </button>
+                    </form>
+                </div>
+
+                <div id="songWishesContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+            </div>
+
+            <!-- FOTO GALERIE & GÄSTEBUCH -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="glass rounded-3xl p-6 space-y-4">
+                    <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                        <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                            <i class="fa-solid fa-camera text-emerald-400"></i> Live Foto-Feed
+                        </h3>
+                        <label class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold px-3 py-1.5 rounded-xl transition cursor-pointer flex items-center gap-1.5">
+                            <i class="fa-solid fa-upload"></i> Foto teilen
+                            <input type="file" accept="image/*" class="hidden" onchange="handleImageUpload(event)">
+                        </label>
+                    </div>
+                    <div id="photoGallery" class="grid grid-cols-3 gap-2 max-h-80 overflow-y-auto pr-1"></div>
+                </div>
+
+                <div class="glass rounded-3xl p-6 space-y-4">
+                    <h3 class="text-lg font-bold text-white flex items-center gap-2 border-b border-slate-800 pb-3">
+                        <i class="fa-solid fa-book-open text-emerald-400"></i> Digitales Gästebuch
+                    </h3>
+                    <form onsubmit="handleAddGuestbookEntry(event)" class="space-y-3">
+                        <div class="grid grid-cols-2 gap-2">
+                            <input type="text" id="gbAuthor" placeholder="Dein Name" required class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
+                            <input type="text" id="gbEmoji" placeholder="Emoji (z.B. 🔥🍻)" maxlength="4" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
+                        </div>
+                        <textarea id="gbMessage" placeholder="Schreib einen Gruß an die Gastgeber..." required rows="2" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white"></textarea>
+                        <button type="submit" class="w-full bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold py-2.5 rounded-xl transition border border-slate-700 cursor-pointer">
+                            Eintrag veröffentlichen
+                        </button>
+                    </form>
+                    <div id="guestbookEntries" class="space-y-3 max-h-56 overflow-y-auto pr-1 pt-2"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- VIEW 2: TÜRSTEHER MODUS -->
+        <section id="viewBouncer" class="hidden space-y-6 animate-fade">
+            <div id="bouncerAuthCard" class="glass rounded-3xl p-8 max-w-md mx-auto text-center space-y-4">
+                <div class="w-16 h-16 bg-slate-800 border border-slate-700 rounded-2xl flex items-center justify-center mx-auto text-emerald-400 text-2xl">
+                    <i class="fa-solid fa-lock"></i>
+                </div>
+                <h2 class="text-xl font-bold text-white">Türsteher-Bereich</h2>
+                <p class="text-xs text-slate-400">Passwort bekommst du vom Gastgeber.</p>
+                <input type="password" id="bouncerPassInput" onkeydown="if(event.key==='Enter') unlockBouncerView()" placeholder="Passwort eingeben..." class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-center text-white outline-none focus:ring-2 focus:ring-emerald-500">
+                <button type="button" onclick="unlockBouncerView()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-xl transition cursor-pointer">
+                    Entsperren
+                </button>
+            </div>
+
+            <div id="bouncerContent" class="hidden space-y-6">
+                <div class="flex justify-end -mb-3"><button type="button" onclick="logoutRole()" class="text-[11px] text-slate-400 hover:text-rose-400 cursor-pointer"><i class="fa-solid fa-right-from-bracket mr-1"></i>Auf diesem Gerät abmelden</button></div>
+                <div class="glass rounded-3xl p-6 flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                        <h2 class="text-2xl font-black text-white flex items-center gap-2">
+                            <i class="fa-solid fa-shield-halved text-emerald-400"></i> Live Check-in & Einlass
+                        </h2>
+                        <p class="text-xs text-slate-400">Scanne QR-Tickets, prüfe Begleitpersonen & Eintritt oder hake Gäste ab.</p>
+                    </div>
+                    <div class="flex items-center gap-6 bg-slate-900/80 px-6 py-3 rounded-2xl border border-slate-800">
+                        <div class="text-center">
+                            <span id="counterCheckedIn" class="block text-2xl font-black text-emerald-400">0</span>
+                            <span class="text-[10px] text-slate-400 uppercase font-semibold">Personen Drinnen</span>
+                        </div>
+                        <div class="text-slate-700 font-light text-2xl">/</div>
+                        <div class="text-center">
+                            <span id="counterTotal" class="block text-2xl font-black text-white">0</span>
+                            <span class="text-[10px] text-slate-400 uppercase font-semibold">Personen Gesamt</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="glass rounded-3xl p-6 space-y-4">
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-md font-bold text-white flex items-center gap-2">
+                                <i class="fa-solid fa-camera text-emerald-400"></i> QR-Scanner
+                            </h3>
+                            <button type="button" id="btnToggleScanner" onclick="toggleQRScanner()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3 py-1.5 rounded-xl transition cursor-pointer">
+                                Kamera starten
+                            </button>
+                        </div>
+                        <div id="qr-reader" class="overflow-hidden rounded-2xl border border-slate-700 bg-slate-950 min-h-[220px] flex items-center justify-center text-xs text-slate-500">
+                            Kamera bereit
+                        </div>
+                        <div id="scannerResultMsg" class="hidden p-3 rounded-xl text-xs font-semibold text-center"></div>
+                    </div>
+
+                    <div class="lg:col-span-2 glass rounded-3xl p-6 space-y-4">
+                        <div class="flex flex-col sm:flex-row gap-3 items-center justify-between">
+                            <input type="text" id="bouncerSearchInput" onkeyup="renderBouncerGuestList()" placeholder="Name oder Begleitperson suchen..." class="w-full sm:w-72 bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white">
+                            <div class="flex gap-2">
+                                <button type="button" onclick="setBouncerFilter('all')" class="px-3 py-1.5 rounded-lg text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold cursor-pointer">Alle</button>
+                                <button type="button" onclick="setBouncerFilter('inside')" class="px-3 py-1.5 rounded-lg text-xs bg-emerald-500/20 text-emerald-400 font-semibold cursor-pointer">Drinnen</button>
+                                <button type="button" onclick="setBouncerFilter('pending')" class="px-3 py-1.5 rounded-lg text-xs bg-amber-500/20 text-amber-400 font-semibold cursor-pointer">Offen</button>
+                            </div>
+                        </div>
+
+                        <div id="bouncerGuestList" class="space-y-2.5 max-h-[520px] overflow-y-auto pr-1"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- VIEW 3: ADMIN BAUKASTEN -->
+        <section id="viewAdmin" class="hidden space-y-6 animate-fade">
+            <div id="adminAuthCard" class="glass rounded-3xl p-8 max-w-md mx-auto text-center space-y-4">
+                <div class="w-16 h-16 bg-slate-800 border border-slate-700 rounded-2xl flex items-center justify-center mx-auto text-emerald-400 text-2xl">
+                    <i class="fa-solid fa-user-gear"></i>
+                </div>
+                <h2 class="text-xl font-bold text-white">Admin-Dashboard</h2>
+                <p class="text-xs text-slate-400">Nur für Gastgeber.</p>
+                <input type="password" id="adminPassInput" onkeydown="if(event.key==='Enter') unlockAdminView()" placeholder="Passwort eingeben..." class="w-full bg-slate-900 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-center text-white outline-none focus:ring-2 focus:ring-emerald-500">
+                <button type="button" onclick="unlockAdminView()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-xl transition cursor-pointer">
+                    Verifizieren
+                </button>
+            </div>
+
+            <div id="adminContent" class="hidden space-y-6">
+                <div class="flex justify-end -mb-3"><button type="button" onclick="logoutRole()" class="text-[11px] text-slate-400 hover:text-rose-400 cursor-pointer"><i class="fa-solid fa-right-from-bracket mr-1"></i>Auf diesem Gerät abmelden</button></div>
+                <div class="flex border-b border-slate-800 overflow-x-auto gap-2 pb-2">
+                    <button type="button" onclick="switchAdminTab('settings')" id="adminTabBtn-settings" class="admin-tab-btn px-4 py-2 text-xs font-bold rounded-xl transition bg-emerald-500 text-slate-950 shrink-0 cursor-pointer">⚙️ Baukasten</button>
+                    <button type="button" onclick="switchAdminTab('guests')" id="adminTabBtn-guests" class="admin-tab-btn px-4 py-2 text-xs font-bold rounded-xl transition bg-slate-800 text-slate-300 shrink-0 cursor-pointer">👥 Gästeliste</button>
+                    <button type="button" onclick="switchAdminTab('seating')" id="adminTabBtn-seating" class="admin-tab-btn px-4 py-2 text-xs font-bold rounded-xl transition bg-slate-800 text-slate-300 shrink-0 cursor-pointer">🪑 Sitzplan</button>
+                    <button type="button" onclick="switchAdminTab('dj')" id="adminTabBtn-dj" class="admin-tab-btn px-4 py-2 text-xs font-bold rounded-xl transition bg-slate-800 text-slate-300 shrink-0 cursor-pointer">🎵 DJ & Moderation</button>
+                    <button type="button" onclick="switchAdminTab('drinks')" id="adminTabBtn-drinks" class="admin-tab-btn px-4 py-2 text-xs font-bold rounded-xl transition bg-slate-800 text-slate-300 shrink-0 cursor-pointer">🍺 Getränke</button>
+                    <button type="button" onclick="switchAdminTab('finances')" id="adminTabBtn-finances" class="admin-tab-btn px-4 py-2 text-xs font-bold rounded-xl transition bg-slate-800 text-slate-300 shrink-0 cursor-pointer">💰 Finanzen</button>
+                    <button type="button" onclick="switchAdminTab('shifts')" id="adminTabBtn-shifts" class="admin-tab-btn px-4 py-2 text-xs font-bold rounded-xl transition bg-slate-800 text-slate-300 shrink-0 cursor-pointer">📋 Schichten</button>
+                </div>
+
+                <!-- ADMIN TAB 1: SETTINGS -->
+                <div id="adminTab-settings" class="admin-tab-panel space-y-6">
+                    <div class="glass rounded-3xl p-6 border border-amber-500/20 space-y-4">
+                        <h3 class="text-md font-bold text-amber-400 flex items-center gap-2">
+                            <i class="fa-solid fa-bullhorn"></i> Live-Durchsage an alle Gäste
+                        </h3>
+                        <div class="flex gap-2">
+                            <input type="text" id="adminAnnouncementInput" placeholder="z.B. Pizza ist da! Oder: Gruppenfoto am Eingang!" class="bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white outline-none flex-1">
+                            <button type="button" onclick="publishAnnouncement()" class="bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs px-4 py-2 rounded-xl transition cursor-pointer">Senden 📣</button>
+                        </div>
+                    </div>
+
+                    <div class="glass rounded-3xl p-6 sm:p-8 space-y-6">
+                        <h3 class="text-xl font-bold text-white">⚙️ Party-Stammdaten, Passwörter & Links bearbeiten</h3>
+                        <form onsubmit="savePartyMasterData(event)" class="space-y-4">
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-300 mb-1">Party Name</label>
+                                    <input type="text" id="editPartyTitle" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-300 mb-1">Kategorie / Badge</label>
+                                    <input type="text" id="editPartyCategory" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white">
+                                </div>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-300 mb-1">Beschreibung / Einladungstext</label>
+                                <textarea id="editPartyDesc" rows="2" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white"></textarea>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-300 mb-1">Datum & Uhrzeit</label>
+                                    <input type="datetime-local" id="editPartyDate" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white">
+                                </div>
+                                <div class="sm:col-span-2">
+                                    <label class="block text-xs font-medium text-slate-300 mb-1">Location / Adresse</label>
+                                    <input type="text" id="editPartyLocation" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white">
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-slate-800">
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-300 mb-1">Eintritt / Unkostenbeitrag</label>
+                                    <input type="text" id="editPartyFee" placeholder="z.B. Eintritt frei oder 10 €" class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-300 mb-1">WhatsApp Gruppen-Link</label>
+                                    <input type="url" id="editPartyWhatsapp" placeholder="https://chat.whatsapp.com/..." class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-300 mb-1">Gastgeber (für Splitter)</label>
+                                    <div class="flex gap-2">
+                                        <input type="text" id="editHost1" placeholder="Host 1" class="w-1/2 bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white">
+                                        <input type="text" id="editHost2" placeholder="Host 2" class="w-1/2 bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-slate-800">
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-300 mb-1">Admin-Passwort</label>
+                                    <input type="text" id="editAdminPass" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-300 mb-1">Türsteher-Passwort</label>
+                                    <input type="text" id="editBouncerPass" required class="w-full bg-slate-900 border border-slate-700 rounded-xl px-3.5 py-2 text-xs text-white">
+                                </div>
+                            </div>
+                            <button type="submit" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-6 py-2.5 rounded-xl text-xs transition cursor-pointer">Änderungen Speichern 💾</button>
+                        </form>
+                    </div>
+
+                    <div class="glass rounded-3xl p-6 flex items-center justify-between">
+                        <div>
+                            <h3 class="text-md font-bold text-white"><i class="fa-solid fa-tv text-emerald-400 mr-2"></i> Beamer / TV-Diashow Modus</h3>
+                            <p class="text-xs text-slate-400">Zeigt im Vollbild rotierend alle hochgeladenen Party-Fotos an.</p>
+                        </div>
+                        <button type="button" onclick="launchSlideshowMode()" class="bg-slate-800 hover:bg-slate-700 text-emerald-400 font-bold px-4 py-2 rounded-xl border border-slate-700 text-xs transition cursor-pointer">
+                            Starten 📺
+                        </button>
+                    </div>
+                </div>
+
+                <!-- ADMIN TAB 2: GUESTS -->
+                <div id="adminTab-guests" class="admin-tab-panel hidden space-y-6">
+                    <div class="glass rounded-3xl p-6 space-y-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <h3 class="text-lg font-bold text-white">👥 Gästeliste verwalten</h3>
+                            <button type="button" onclick="exportGuestsCSV()" class="bg-slate-800 hover:bg-slate-700 text-emerald-400 text-xs font-bold px-3 py-1.5 rounded-xl border border-slate-700 cursor-pointer">CSV Export</button>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left text-xs text-slate-300">
+                                <thead class="bg-slate-900 text-slate-400 uppercase text-[10px]">
+                                    <tr>
+                                        <th class="p-3">Name & Begleitung</th>
+                                        <th class="p-3">Status</th>
+                                        <th class="p-3">Ankunft / Essen</th>
+                                        <th class="p-3">Bezahlt</th>
+                                        <th class="p-3">Tisch</th>
+                                        <th class="p-3 text-right">Aktion</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="adminGuestTableBody" class="divide-y divide-slate-800"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ADMIN TAB 3: SEATING -->
+                <div id="adminTab-seating" class="admin-tab-panel hidden space-y-6">
+                    <div class="glass rounded-3xl p-6 space-y-4">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
+                            <h3 class="text-lg font-bold text-white">🪑 Tisch & Sitzplan Editor</h3>
+                            <form onsubmit="handleAddTableForm(event)" class="flex gap-2">
+                                <input type="text" id="newTableNameInput" required placeholder="Tischname (z.B. VIP Lounge)" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white">
+                                <input type="number" id="newTableSeatsInput" min="1" max="50" value="6" class="w-16 bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-white text-center">
+                                <button type="submit" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3 py-1.5 rounded-xl cursor-pointer shrink-0">+ Tisch</button>
+                            </form>
+                        </div>
+                        <div id="seatingTablesContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+                    </div>
+                </div>
+
+                <!-- ADMIN TAB 4: DJ & MODERATION -->
+                <div id="adminTab-dj" class="admin-tab-panel hidden space-y-6">
+                    <div class="glass rounded-3xl p-6 space-y-4">
+                        <h3 class="text-lg font-bold text-white">🎵 DJ-Pult (Sortiert nach Stimmen)</h3>
+                        <div id="adminDJList" class="space-y-2"></div>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div class="glass rounded-3xl p-6 space-y-4">
+                            <h3 class="text-md font-bold text-rose-400">🕵️ Confessions moderieren</h3>
+                            <div id="adminConfessionsList" class="space-y-2 max-h-64 overflow-y-auto"></div>
+                        </div>
+                        <div class="glass rounded-3xl p-6 space-y-4">
+                            <h3 class="text-md font-bold text-emerald-400">📖 Gästebuch & Fotos moderieren</h3>
+                            <div id="adminGuestbookList" class="space-y-2 max-h-64 overflow-y-auto"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ADMIN TAB 5: DRINKS -->
+                <div id="adminTab-drinks" class="admin-tab-panel hidden space-y-6">
+                    <div class="glass rounded-3xl p-6 space-y-6">
+                        <div class="border-b border-slate-800 pb-3">
+                            <h3 class="text-lg font-bold text-white">🍺 Automatische Getränkekalkulation</h3>
+                            <p class="text-xs text-slate-400">Berechnet basierend auf aktuellen Zusagen inkl. Begleitpersonen (<span id="drinkHeadcountLabel">0</span> Personen).</p>
+                        </div>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-center">
+                            <div class="bg-slate-900 p-4 rounded-2xl border border-slate-800">
+                                <span class="text-xs text-slate-400 block">Bier</span>
+                                <span id="calcBeer" class="text-2xl font-black text-amber-400">0</span>
+                            </div>
+                            <div class="bg-slate-900 p-4 rounded-2xl border border-slate-800">
+                                <span class="text-xs text-slate-400 block">Wein / Sekt</span>
+                                <span id="calcWine" class="text-2xl font-black text-rose-400">0</span>
+                            </div>
+                            <div class="bg-slate-900 p-4 rounded-2xl border border-slate-800">
+                                <span class="text-xs text-slate-400 block">Softdrinks</span>
+                                <span id="calcSoft" class="text-2xl font-black text-teal-400">0</span>
+                            </div>
+                            <div class="bg-slate-900 p-4 rounded-2xl border border-slate-800">
+                                <span class="text-xs text-slate-400 block">Wasser</span>
+                                <span id="calcWater" class="text-2xl font-black text-blue-400">0</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ADMIN TAB 6: FINANCES -->
+                <div id="adminTab-finances" class="admin-tab-panel hidden space-y-6">
+                    <div class="glass rounded-3xl p-6 space-y-6">
+                        <div class="border-b border-slate-800 pb-4 space-y-3">
+                            <h3 class="text-lg font-bold text-white">💰 Finanz-Splitter</h3>
+                            <form onsubmit="handleAddExpenseForm(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                                <input type="text" id="expTitleInput" required placeholder="Auslage (z.B. Getränke)" class="sm:col-span-2 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
+                                <input type="number" step="0.01" min="0" id="expAmountInput" required placeholder="Betrag (€)" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white">
+                                <div class="flex gap-2">
+                                    <select id="expPaidBySelect" class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-xs text-white"></select>
+                                    <button type="submit" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3.5 py-2 rounded-xl cursor-pointer">+</button>
+                                </div>
+                            </form>
+                        </div>
+                        <div id="financeSplitterResult" class="p-4 bg-slate-900/80 rounded-2xl border border-slate-800 text-xs text-slate-300 space-y-1"></div>
+                        <table class="w-full text-left text-xs text-slate-300">
+                            <thead class="bg-slate-900 text-slate-400 uppercase text-[10px]">
+                                <tr>
+                                    <th class="p-3">Bezeichnung</th>
+                                    <th class="p-3">Betrag</th>
+                                    <th class="p-3">Bezahlt von</th>
+                                    <th class="p-3 text-right">Löschen</th>
+                                </tr>
+                            </thead>
+                            <tbody id="financeTableBody" class="divide-y divide-slate-800"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- ADMIN TAB 7: SHIFTS -->
+                <div id="adminTab-shifts" class="admin-tab-panel hidden space-y-6">
+                    <div class="glass rounded-3xl p-6 space-y-4">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
+                            <h3 class="text-lg font-bold text-white">📋 Schichtplaner (Bar, Tür, Grill, Aufräumen)</h3>
+                            <form onsubmit="handleAddShiftForm(event)" class="flex gap-2">
+                                <input type="text" id="newShiftRoleInput" required placeholder="z.B. Bar 21:00 - 23:00" class="bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white">
+                                <button type="submit" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3 py-1.5 rounded-xl cursor-pointer shrink-0">+ Schicht</button>
+                            </form>
+                        </div>
+                        <div id="shiftsContainer" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- WIZARD MODAL -->
+    <div id="modalWizard" class="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-xl w-full p-6 sm:p-8 space-y-6 shadow-2xl relative">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-4">
+                <h3 class="text-lg font-bold text-white">🎉 Neue Party Erstellen</h3>
+                <button type="button" onclick="closeWizard()" class="text-slate-400 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <form onsubmit="handleWizardCreate(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1">Party-Titel *</label>
+                    <input type="text" id="wizTitle" required placeholder="z. B. Sommerfest 2026" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1">Datum & Uhrzeit *</label>
+                        <input type="datetime-local" id="wizDate" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1">Location / Adresse *</label>
+                        <input type="text" id="wizLocation" required placeholder="Musterstraße 1, Musterstadt" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1">Kurze Beschreibung</label>
+                    <input type="text" id="wizDesc" placeholder="Wir feiern gemeinsam!" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white">
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1">Admin-Passwort * (für dich)</label>
+                        <input type="text" id="wizAdminPass" required minlength="4" placeholder="mind. 4 Zeichen" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1">Türsteher-Passwort *</label>
+                        <input type="text" id="wizBouncerPass" required minlength="4" placeholder="anders als Admin" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1">Ersteller-Code * (aus der Supabase-Einrichtung)</label>
+                    <input type="password" id="wizCreatorCode" required class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3.5 py-2.5 text-sm text-white">
+                </div>
+                <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-3 rounded-xl transition cursor-pointer">Party jetzt starten! 🚀</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- TICKET MODAL -->
+    <div id="modalTicket" class="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-sm w-full p-6 text-center space-y-4 shadow-2xl relative">
+            <button type="button" onclick="closeTicketModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark text-lg"></i></button>
+            
+            <div id="ticketDownloadArea" class="bg-slate-950 p-6 rounded-2xl border border-slate-800 space-y-3 relative overflow-hidden">
+                <div id="ticketVipBadgeContainer" class="hidden">
+                    <span class="inline-block vip-badge px-3 py-1 rounded-full text-[10px] uppercase font-black shadow-lg">
+                        🏆 Early Bird VIP Gast
+                    </span>
+                </div>
+                <span id="ticketPartyTitle" class="text-[10px] uppercase font-bold text-emerald-400 tracking-wider block">Offizielles Einlass-Ticket</span>
+                <h3 id="ticketGuestName" class="text-xl font-extrabold text-white">Max Mustermann</h3>
+                <p id="ticketPlusOneDisplay" class="text-[11px] text-slate-400"></p>
+                <p id="ticketTableDisplay" class="text-xs text-emerald-400 font-bold">Tisch: Noch nicht zugewiesen</p>
+                <div id="ticketQRCodeContainer" class="flex justify-center py-2 bg-white rounded-xl w-fit mx-auto p-2"></div>
+                <p class="text-[10px] text-slate-500">Bitte am Eingang vorzeigen</p>
+            </div>
+
+            <button type="button" onclick="downloadTicketImage()" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 text-xs rounded-xl transition flex items-center justify-center gap-2 cursor-pointer">
+                <i class="fa-solid fa-download"></i> Ticket als Bild speichern
+            </button>
+        </div>
+    </div>
+
+    <!-- MUTTIZETTEL MODAL -->
+    <div id="modalMuttizettel" class="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl relative max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+                <h3 class="text-lg font-bold text-white"><i class="fa-solid fa-file-signature text-amber-400 mr-2"></i> Muttizettel Generator (JuSchG)</h3>
+                <button type="button" onclick="closeMuttizettelModal()" class="text-slate-400 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark text-lg"></i></button>
+            </div>
+            <div class="space-y-3 text-xs">
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="text-slate-400 block mb-1">Name des U18-Gastes</label>
+                        <input type="text" id="mzMinorName" placeholder="Vor- & Nachname" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white">
+                    </div>
+                    <div>
+                        <label class="text-slate-400 block mb-1">Geburtsdatum</label>
+                        <input type="date" id="mzMinorDob" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="text-slate-400 block mb-1">Name Erziehungsberechtigter</label>
+                        <input type="text" id="mzParentName" placeholder="Mutter / Vater" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white">
+                    </div>
+                    <div>
+                        <label class="text-slate-400 block mb-1">Notfall-Telefonnummer</label>
+                        <input type="tel" id="mzParentPhone" placeholder="0170 ..." class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white">
+                    </div>
+                </div>
+                <div>
+                    <label class="text-slate-400 block mb-1">Begleitperson (Volljährig, Ü18)</label>
+                    <input type="text" id="mzGuardianName" placeholder="Vor- & Nachname der Begleitperson" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white">
+                </div>
+                <button type="button" onclick="downloadMuttizettel()" class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold py-2.5 rounded-xl transition mt-2 cursor-pointer">
+                    Muttizettel als Textdatei herunterladen 📄
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- BEAMER DIASHOW MODAL -->
+    <div id="slideshowOverlay" class="fixed inset-0 bg-slate-950 z-50 flex flex-col items-center justify-center p-8 hidden">
+        <button type="button" onclick="closeSlideshowMode()" class="absolute top-6 right-6 text-slate-400 hover:text-white text-sm bg-slate-900 px-4 py-2 rounded-xl border border-slate-800 cursor-pointer"><i class="fa-solid fa-compress mr-1"></i> Beenden</button>
+        <div class="max-w-4xl w-full text-center space-y-6">
+            <h2 id="ssPartyTitle" class="text-3xl font-extrabold text-white">Diashow</h2>
+            <div class="relative max-h-[65vh] h-[450px] w-full flex items-center justify-center bg-slate-900 rounded-3xl border border-slate-800 overflow-hidden p-4">
+                <img id="ssImage" src="" class="max-h-full max-w-full object-contain rounded-2xl hidden">
+                <p id="ssNoImg" class="text-slate-500 text-sm">Noch keine Fotos hochgeladen.</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // =====================================================================
+        //  HIER DEINE SUPABASE-DATEN EINTRAGEN (Supabase > Project Settings > API)
+        // =====================================================================
+        const SUPABASE_URL = 'HIER_DEINE_SUPABASE_URL';          // z. B. https://abcdefgh.supabase.co
+        const SUPABASE_KEY = 'HIER_DEIN_PUBLISHABLE_KEY';        // "Publishable key" (sb_publishable_...) oder "anon public" Key
+        // =====================================================================
+
+        const LOCAL_KEY = 'PARTY_PLANER_LOCAL_V5';
+        // Nur geräte-lokale Daten: welche Partys dieses Gerät kennt + gespeicherte Passwörter
+        let local = { activePartyId: null, known: {}, auth: {}, creatorCode: '', dismissedAnnouncement: '' };
+        // Partydaten kommen aus der Datenbank
+        let appData = { activePartyId: null, parties: {} };
+        let sb = null;
+        const photoCache = {};
+        let realtimeChannel = null;
+        let refreshTimer = null;
+        let refreshRunning = false;
+        let refreshAgain = false;
+        let adminFormFilledFor = null;
+
+        let countdownInterval = null;
+        let slideshowInterval = null;
+        let html5QrCode = null;
+        let isScannerRunning = false;
+        let bouncerFilter = 'all';
+        let pendingDeletePartyId = null;
+
+        document.addEventListener('DOMContentLoaded', async function () {
+            try {
+                const saved = JSON.parse(localStorage.getItem(LOCAL_KEY) || 'null');
+                if (saved) local = Object.assign(local, saved);
+            } catch (e) {}
+            appData.activePartyId = local.activePartyId;
+
+            if (!SUPABASE_URL.startsWith('http') || SUPABASE_KEY.startsWith('HIER') || typeof supabase === 'undefined') {
+                document.getElementById('setupWarning').classList.remove('hidden');
+                setSyncStatus('Nicht verbunden', false);
+                renderPartyHub();
+                switchView('hub');
+                return;
+            }
+            sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false } });
+
+            const urlParams = new URLSearchParams(window.location.search);
+            const sharedPartyId = urlParams.get('party');
+
+            if (sharedPartyId) {
+                openParty(sharedPartyId);
+            } else if (local.activePartyId && local.known[local.activePartyId]) {
+                openParty(local.activePartyId);
+            } else {
+                switchView('hub');
+            }
+
+            // Fallback, falls Live-Verbindung mal hängt
+            setInterval(() => { if (document.visibilityState === 'visible') scheduleRefresh(0); }, 30000);
+            document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') scheduleRefresh(0); });
+        });
+
+        // Speichert nur die geräte-lokalen Einstellungen
+        function saveData() {
+            local.activePartyId = appData.activePartyId;
+            try { localStorage.setItem(LOCAL_KEY, JSON.stringify(local)); } catch (e) {}
+        }
+
+        function getActiveParty() { return appData.parties[appData.activePartyId]; }
+
+        function setSyncStatus(text, ok = true) {
+            const el = document.getElementById('syncStatusText');
+            if (el) el.textContent = text;
+            const dot = el?.previousElementSibling;
+            if (dot) dot.className = 'w-2 h-2 rounded-full inline-block ' + (ok ? 'bg-emerald-400' : 'bg-rose-500');
+        }
+
+        function partyAuth(id = appData.activePartyId) {
+            if (!local.auth[id]) local.auth[id] = {};
+            return local.auth[id];
+        }
+        function adminPass() { return partyAuth().admin || null; }
+        function staffPass() { const a = partyAuth(); return a.admin || a.bouncer || null; }
+
+        function friendlyError(error) {
+            const msg = (error && (error.message || error.details)) || '';
+            if (/Failed to fetch|NetworkError|network/i.test(msg)) return 'Keine Verbindung zur Datenbank';
+            return msg || 'Unbekannter Fehler';
+        }
+
+        async function api(fn, params) {
+            if (!sb) { showToast('Datenbank nicht verbunden', true); throw new Error('no db'); }
+            const { data, error } = await sb.rpc(fn, params);
+            if (error) {
+                showToast(friendlyError(error), true);
+                scheduleRefresh(0);
+                throw error;
+            }
+            return data;
+        }
+
+        // Schreibt im Hintergrund; die Oberfläche wurde vorher schon lokal aktualisiert
+        function sync(fn, params) {
+            const p = api(fn, params).then(r => { scheduleRefresh(200); return r; });
+            p.catch(() => {});
+            return p;
+        }
+
+        async function fetchParty(id) {
+            const auth = partyAuth(id);
+            let pass = auth.admin || auth.bouncer || null;
+            let data = await api('get_party', { p_id: id, p_pass: pass });
+            if (!data) return null;
+            // Gespeichertes Passwort ungültig (z. B. geändert)? -> entfernen und neu laden
+            if (auth.admin && data.role !== 'admin') {
+                delete auth.admin; saveData();
+                if (auth.bouncer) data = await api('get_party', { p_id: id, p_pass: auth.bouncer });
+            }
+            if (data && auth.bouncer && data.role === 'guest') { delete auth.bouncer; saveData(); }
+            if (!data) return null;
+
+            data.photos = (data.photoIds || []).map(pid => ({ id: pid, url: photoCache[pid] }));
+            appData.parties[id] = data;
+            local.known[id] = { id, title: data.title, date: data.date, location: data.location,
+                headcount: (data.guests || []).filter(g => g.status === 'attending').reduce((a, g) => a + 1 + (g.plusOnes?.length || 0), 0) };
+            saveData();
+            loadMissingPhotos(id);
+            return data;
+        }
+
+        async function loadMissingPhotos(id) {
+            const party = appData.parties[id];
+            if (!party) return;
+            const missing = (party.photoIds || []).filter(pid => !photoCache[pid]);
+            for (let i = 0; i < missing.length; i += 10) {
+                const { data, error } = await sb.rpc('get_photos', { p_id: id, p_ids: missing.slice(i, i + 10) });
+                if (error || !data) break;
+                data.forEach(ph => { photoCache[ph.id] = ph.url; });
+                const current = appData.parties[id];
+                if (current) current.photos = (current.photoIds || []).map(pid => ({ id: pid, url: photoCache[pid] }));
+                if (appData.activePartyId === id) { renderPhotos(); renderAdminModeration(); }
+            }
+        }
+
+        function scheduleRefresh(delay = 300) {
+            if (!sb || !appData.activePartyId) return;
+            clearTimeout(refreshTimer);
+            refreshTimer = setTimeout(refreshActive, delay);
+        }
+
+        async function refreshActive() {
+            const id = appData.activePartyId;
+            if (!id || !sb) return;
+            if (refreshRunning) { refreshAgain = true; return; }
+            // Nicht neu zeichnen, während jemand gerade in einer Admin-Liste tippt
+            const ae = document.activeElement;
+            if (ae && ae.closest && ae.closest('#shiftsContainer, #adminGuestTableBody, #seatingTablesContainer, #financeTableBody')) {
+                scheduleRefresh(2000);
+                return;
+            }
+            refreshRunning = true;
+            try {
+                const data = await fetchParty(id);
+                if (appData.activePartyId !== id) return;
+                if (!data) {
+                    showToast('Diese Party existiert nicht mehr.', true);
+                    delete local.known[id];
+                    appData.activePartyId = null;
+                    saveData();
+                    switchView('hub');
+                    return;
+                }
+                setSyncStatus('Live verbunden');
+                applyRoleUI();
+                updateAppView();
+            } catch (e) {
+                setSyncStatus('Offline – versuche erneut…', false);
+            } finally {
+                refreshRunning = false;
+                if (refreshAgain) { refreshAgain = false; scheduleRefresh(100); }
+            }
+        }
+
+        function subscribeParty(id) {
+            if (!sb) return;
+            if (realtimeChannel) { sb.removeChannel(realtimeChannel); realtimeChannel = null; }
+            realtimeChannel = sb.channel('party-' + id)
+                .on('postgres_changes', { event: '*', schema: 'public', table: 'party_pings', filter: 'party_id=eq.' + id }, () => scheduleRefresh(150))
+                .subscribe(status => {
+                    if (status === 'SUBSCRIBED') { setSyncStatus('Live verbunden'); scheduleRefresh(0); }
+                });
+        }
+
+        // Zeigt/versteckt Türsteher- und Admin-Bereich je nach gespeicherter Rolle
+        function applyRoleUI() {
+            const party = getActiveParty();
+            const role = party?.role || 'guest';
+            const isAdmin = role === 'admin';
+            const isStaff = isAdmin || role === 'bouncer';
+            document.getElementById('bouncerAuthCard').classList.toggle('hidden', isStaff);
+            document.getElementById('bouncerContent').classList.toggle('hidden', !isStaff);
+            document.getElementById('adminAuthCard').classList.toggle('hidden', isAdmin);
+            document.getElementById('adminContent').classList.toggle('hidden', !isAdmin);
+            if (isAdmin && adminFormFilledFor !== party.id) {
+                adminFormFilledFor = party.id;
+                fillAdminSettingsForm();
+            }
+            if (!isAdmin) adminFormFilledFor = null;
+        }
+
+        function logoutRole() {
+            delete local.auth[appData.activePartyId];
+            saveData();
+            const party = getActiveParty();
+            if (party) party.role = 'guest';
+            applyRoleUI();
+            switchView('guest');
+            scheduleRefresh(0);
+            showToast('Abgemeldet');
+        }
+
+        function showToast(msg, isError = false) {
+            const toast = document.getElementById('toastNotification');
+            const icon = document.getElementById('toastIcon');
+            const text = document.getElementById('toastText');
+            if (!toast || !icon || !text) return;
+            text.textContent = msg;
+            icon.className = isError
+                ? 'fa-solid fa-circle-exclamation text-rose-400 text-base'
+                : 'fa-solid fa-circle-check text-emerald-400 text-base';
+            toast.classList.remove('hidden');
+            setTimeout(() => toast.classList.add('hidden'), 3000);
+        }
+
+        function switchView(viewName) {
+            ['viewHub', 'viewGuest', 'viewBouncer', 'viewAdmin'].forEach(id => {
+                document.getElementById(id)?.classList.add('hidden');
+            });
+
+            if (viewName !== 'bouncer' && isScannerRunning) stopQRScanner();
+
+            document.querySelectorAll('.nav-tab').forEach(btn => {
+                btn.classList.remove('bg-emerald-500', 'text-slate-950', 'shadow');
+                btn.classList.add('text-slate-300');
+            });
+
+            if (viewName === 'hub') {
+                document.getElementById('activePartyNavGroup')?.classList.add('hidden');
+                document.getElementById('viewHub')?.classList.remove('hidden');
+                document.getElementById('appPartyTitle').innerHTML = `<span>Party Planner App</span>`;
+                refreshHub();
+            } else {
+                document.getElementById('activePartyNavGroup')?.classList.remove('hidden');
+                const target = document.getElementById('view' + viewName.charAt(0).toUpperCase() + viewName.slice(1));
+                if (target) target.classList.remove('hidden');
+
+                const activeBtn = document.getElementById('navBtn' + viewName.charAt(0).toUpperCase() + viewName.slice(1));
+                if (activeBtn) {
+                    activeBtn.classList.add('bg-emerald-500', 'text-slate-950', 'shadow');
+                    activeBtn.classList.remove('text-slate-300');
+                }
+            }
+        }
+
+        function renderPartyHub() {
+            const grid = document.getElementById('partyHubGrid');
+            if (!grid) return;
+            grid.innerHTML = '';
+            const parties = Object.values(local.known);
+
+            if (parties.length === 0) {
+                grid.innerHTML = `<p class="text-slate-500 text-sm col-span-full">Auf diesem Gerät sind noch keine Partys. Erstelle ein neues Event oder öffne einen Einladungslink.</p>`;
+                return;
+            }
+
+            parties.forEach(p => {
+                const headcount = p.headcount || 0;
+                const formattedDate = p.date ? p.date.replace('T', ' um ') + ' Uhr' : 'Datum offen';
+                const isConfirming = pendingDeletePartyId === p.id;
+                grid.innerHTML += `
+                    <div class="glass p-5 rounded-3xl border border-slate-800 hover:border-emerald-500/30 transition space-y-3 flex flex-col justify-between">
+                        <div>
+                            <div class="flex justify-between items-start gap-2">
+                                <h4 class="font-bold text-base text-white">${escapeHTML(p.title)}</h4>
+                                <span class="px-2.5 py-1 bg-emerald-500/10 text-emerald-400 text-xs font-bold rounded-lg border border-emerald-500/20 shrink-0">${headcount} Personen</span>
+                            </div>
+                            <p class="text-xs text-slate-400 mt-2"><i class="fa-regular fa-clock text-emerald-400 mr-1.5"></i>${formattedDate}</p>
+                            <p class="text-xs text-slate-400 mt-1 truncate"><i class="fa-solid fa-location-dot text-emerald-400 mr-1.5"></i>${escapeHTML(p.location)}</p>
+                        </div>
+                        <div class="flex gap-2 pt-3 border-t border-slate-800/80">
+                            <button type="button" onclick="openParty('${p.id}')" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2 text-xs rounded-xl transition cursor-pointer">Event öffnen</button>
+                            ${isConfirming
+                                ? `<button type="button" onclick="confirmDeleteParty('${p.id}')" class="px-3 bg-rose-600 hover:bg-rose-500 text-white font-bold py-2 text-xs rounded-xl transition cursor-pointer">Wirklich löschen?</button>`
+                                : `<button type="button" onclick="requestDeleteParty('${p.id}')" class="px-3 bg-slate-800 hover:bg-rose-900/40 text-slate-400 hover:text-rose-400 font-bold py-2 text-xs rounded-xl transition cursor-pointer"><i class="fa-solid fa-trash"></i></button>`
+                            }
+                        </div>
+                    </div>
+                `;
+            });
+        }
+
+        function requestDeleteParty(partyId) {
+            pendingDeletePartyId = partyId;
+            renderPartyHub();
+            setTimeout(() => {
+                if (pendingDeletePartyId === partyId) {
+                    pendingDeletePartyId = null;
+                    renderPartyHub();
+                }
+            }, 4000);
+        }
+
+        async function confirmDeleteParty(partyId) {
+            pendingDeletePartyId = null;
+            const pass = partyAuth(partyId).admin;
+            if (pass) {
+                try { await api('delete_party', { p_id: partyId, p_pass: pass }); }
+                catch (e) { renderPartyHub(); return; }
+                showToast('Party gelöscht');
+            } else {
+                showToast('Nur von diesem Gerät entfernt (löschen kann nur der Admin).');
+            }
+            delete local.known[partyId];
+            delete local.auth[partyId];
+            delete appData.parties[partyId];
+            if (appData.activePartyId === partyId) appData.activePartyId = null;
+            saveData();
+            renderPartyHub();
+        }
+
+        async function refreshHub() {
+            const ids = Object.keys(local.known);
+            renderPartyHub();
+            if (!sb || ids.length === 0) return;
+            try {
+                const list = await api('get_party_summaries', { p_ids: ids });
+                const found = new Set();
+                (list || []).forEach(s => { found.add(s.id); local.known[s.id] = s; });
+                ids.forEach(id => { if (!found.has(id)) delete local.known[id]; });
+                saveData();
+                renderPartyHub();
+            } catch (e) {}
+        }
+
+        async function openParty(partyId) {
+            if (!sb) { showToast('Datenbank nicht verbunden', true); return; }
+            const isSwitch = appData.activePartyId !== partyId;
+            appData.activePartyId = partyId;
+            saveData();
+            try {
+                const url = new URL(window.location);
+                url.searchParams.set('party', partyId);
+                window.history.replaceState({}, '', url);
+            } catch (e) {}
+            if (isSwitch) adminFormFilledFor = null;
+            if (getActiveParty()) { switchView('guest'); applyRoleUI(); updateAppView(); }
+            setSyncStatus('Lädt…');
+            let data = null;
+            try { data = await fetchParty(partyId); } catch (e) { setSyncStatus('Offline', false); return; }
+            if (appData.activePartyId !== partyId) return;
+            if (!data) {
+                showToast('Party nicht gefunden.', true);
+                delete local.known[partyId];
+                appData.activePartyId = null;
+                saveData();
+                try { const url = new URL(window.location); url.searchParams.delete('party'); window.history.replaceState({}, '', url); } catch (e) {}
+                switchView('hub');
+                return;
+            }
+            if (document.getElementById('viewHub').classList.contains('hidden') === false || isSwitch) switchView('guest');
+            applyRoleUI();
+            updateAppView();
+            setSyncStatus('Live verbunden');
+            subscribeParty(partyId);
+        }
+
+        function copyPartyInviteLink() {
+            const party = getActiveParty();
+            if (!party) return;
+            const url = `${window.location.origin}${window.location.pathname}?party=${encodeURIComponent(party.id)}`;
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(url).then(() => showToast('Einladungs-Link kopiert! 📋')).catch(() => showToast(url));
+            } else {
+                showToast('Link: ' + url);
+            }
+        }
+
+        function openNewPartyWizard() {
+            document.getElementById('modalWizard')?.classList.remove('hidden');
+            const c = document.getElementById('wizCreatorCode');
+            if (c && !c.value && local.creatorCode) c.value = local.creatorCode;
+        }
+        function closeWizard() { document.getElementById('modalWizard')?.classList.add('hidden'); }
+
+        async function handleWizardCreate(e) {
+            e.preventDefault();
+            const form = e.target;
+            const code = document.getElementById('wizCreatorCode').value;
+            const adminPw = document.getElementById('wizAdminPass').value.trim();
+            const bouncerPw = document.getElementById('wizBouncerPass').value.trim();
+            if (adminPw === bouncerPw) { showToast('Admin- und Türsteher-Passwort müssen verschieden sein.', true); return; }
+            const party = {
+                id: 'party-' + Date.now(),
+                title: document.getElementById('wizTitle').value.trim(),
+                category: 'Offizielle Einladung',
+                date: document.getElementById('wizDate').value,
+                location: document.getElementById('wizLocation').value.trim(),
+                description: document.getElementById('wizDesc').value.trim() || 'Wir feiern gemeinsam ein großartiges Event!',
+                entryFee: 'Eintritt frei',
+                whatsappUrl: '',
+                announcement: '',
+                adminPass: adminPw,
+                bouncerPass: bouncerPw,
+                host1: 'Gastgeber 1',
+                host2: 'Gastgeber 2',
+                guests: [], confessions: [], songs: [], photos: [], guestbook: [],
+                seating: [{ id: 't1', name: 'Tisch 1', seats: 8, guests: [] }],
+                expenses: [], shifts: []
+            };
+            let id;
+            try { id = await api('create_party', { p_code: code, p_party: party }); } catch (err) { return; }
+            local.creatorCode = code;
+            partyAuth(id).admin = adminPw;
+            local.known[id] = { id, title: party.title, date: party.date, location: party.location, headcount: 0 };
+            saveData();
+            closeWizard();
+            form.reset();
+            await openParty(id);
+            showToast('Neue Party erstellt! 🎉 Passwort gut merken.');
+        }
+
+        async function exportBackupJSON() {
+            const ids = Object.keys(local.known).filter(id => partyAuth(id).admin);
+            if (!sb || ids.length === 0) { showToast('Backup geht nur für Partys, bei denen du als Admin angemeldet bist.', true); return; }
+            showToast('Backup wird erstellt…');
+            const out = { exportedAt: new Date().toISOString(), parties: {} };
+            for (const id of ids) {
+                try {
+                    const p = await api('get_party', { p_id: id, p_pass: partyAuth(id).admin });
+                    if (!p || p.role !== 'admin') continue;
+                    const photos = [];
+                    const pids = p.photoIds || [];
+                    for (let i = 0; i < pids.length; i += 10) {
+                        const { data } = await sb.rpc('get_photos', { p_id: id, p_ids: pids.slice(i, i + 10) });
+                        (data || []).forEach(ph => photos.push({ id: ph.id, url: ph.url }));
+                    }
+                    delete p.role; delete p.photoIds;
+                    out.parties[id] = Object.assign(p, { photos, adminPass: partyAuth(id).admin });
+                } catch (e) {}
+            }
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' }));
+            a.download = `party-app-backup-${new Date().toISOString().slice(0, 10)}.json`;
+            a.click();
+            showToast('Backup heruntergeladen');
+        }
+
+        // Importiert ein Backup (auch aus der alten Version ohne Datenbank) in die Datenbank
+        function importBackupJSON(e) {
+            const file = e.target.files[0];
+            e.target.value = '';
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async ev => {
+                let imported;
+                try { imported = JSON.parse(ev.target.result); } catch (err) { showToast('Fehler beim Lesen der Datei!', true); return; }
+                if (!imported || !imported.parties) { showToast('Ungültige Backup-Datei!', true); return; }
+                const code = local.creatorCode || window.prompt('Ersteller-Code eingeben (aus der Supabase-Einrichtung):');
+                if (!code) return;
+                let ok = 0;
+                for (const p of Object.values(imported.parties)) {
+                    const party = Object.assign({}, p, {
+                        category: p.category || 'Offizielle Einladung',
+                        adminPass: p.adminPass || 'admin123',
+                        bouncerPass: (p.bouncerPass && p.bouncerPass !== (p.adminPass || 'admin123')) ? p.bouncerPass : 'door123'
+                    });
+                    try {
+                        const id = await api('create_party', { p_code: code, p_party: party });
+                        partyAuth(id).admin = party.adminPass;
+                        local.known[id] = { id, title: party.title, date: party.date, location: party.location, headcount: 0 };
+                        ok++;
+                    } catch (err) { if (/Ersteller-Code/.test(err.message || '')) { local.creatorCode = ''; saveData(); return; } }
+                }
+                local.creatorCode = code;
+                saveData();
+                refreshHub();
+                showToast(`${ok} Party/Partys importiert! ✅ Passwörter wie im Backup.`);
+            };
+            reader.readAsText(file);
+        }
+
+        function updateAppView() {
+            const party = getActiveParty();
+            if (!party) return;
+
+            const totalPersons = party.guests.filter(g => g.status === 'attending').reduce((acc, g) => acc + 1 + (g.plusOnes?.length || 0), 0);
+
+            document.getElementById('appPartyTitle').innerHTML = `<span>${escapeHTML(party.title)}</span>`;
+            document.getElementById('heroTitle').textContent = party.title;
+            document.getElementById('heroCategory').innerHTML = `<i class="fa-solid fa-sparkles"></i> ${escapeHTML(party.category || 'Offizielle Einladung')}`;
+            document.getElementById('heroGuestStatsBadge').innerHTML = `<i class="fa-solid fa-users text-emerald-400"></i> ${totalPersons} Personen zugesagt`;
+            document.getElementById('heroDescription').textContent = party.description;
+            document.getElementById('heroLocation').textContent = party.location;
+            document.getElementById('entryFeeBadge').textContent = party.entryFee || 'Eintritt frei';
+
+            const dateFormatted = party.date ? party.date.replace('T', ' ab ') + ' Uhr' : 'Demnächst';
+            document.getElementById('heroDate').textContent = dateFormatted;
+
+            const bar = document.getElementById('liveAnnouncementBar');
+            if (party.announcement && party.announcement !== local.dismissedAnnouncement) {
+                document.getElementById('liveAnnouncementText').textContent = party.announcement;
+                bar.classList.remove('hidden');
+            } else {
+                bar.classList.add('hidden');
+            }
+
+            startCountdown(party.date);
+            renderBuffetList();
+            renderConfessions();
+            renderSongs();
+            renderPhotos();
+            renderGuestbook();
+            renderBouncerGuestList();
+            renderAdminAll();
+        }
+
+        function startCountdown(dateStr) {
+            if (countdownInterval) clearInterval(countdownInterval);
+            if (!dateStr) return;
+
+            const targetTime = new Date(dateStr).getTime();
+            if (isNaN(targetTime)) return;
+
+            const update = () => {
+                const diff = targetTime - Date.now();
+                if (diff <= 0) {
+                    document.getElementById('countdownLabel').textContent = 'Die Party läuft! 🔥';
+                    ['cdDays', 'cdHours', 'cdMins', 'cdSecs'].forEach(id => {
+                        const el = document.getElementById(id);
+                        if (el) el.textContent = '00';
+                    });
+                    return;
+                }
+                document.getElementById('countdownLabel').textContent = 'Startet in';
+                document.getElementById('cdDays').textContent = String(Math.floor(diff / (1000 * 60 * 60 * 24))).padStart(2, '0');
+                document.getElementById('cdHours').textContent = String(Math.floor((diff / (1000 * 60 * 60)) % 24)).padStart(2, '0');
+                document.getElementById('cdMins').textContent = String(Math.floor((diff / 1000 / 60) % 60)).padStart(2, '0');
+                document.getElementById('cdSecs').textContent = String(Math.floor((diff / 1000) % 60)).padStart(2, '0');
+            };
+            update();
+            countdownInterval = setInterval(update, 1000);
+        }
+
+        function toggleRSVPFields() {
+            const status = document.getElementById('rsvpStatus').value;
+            document.getElementById('rsvpAttendingDetails').style.display = status === 'declined' ? 'none' : 'block';
+        }
+
+        function addPlusOneInput() {
+            const container = document.getElementById('plusOneContainer');
+            const div = document.createElement('div');
+            div.className = 'flex gap-2';
+            div.innerHTML = `
+                <input type="text" placeholder="Name der Begleitperson" class="plus-one-input flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white">
+                <button type="button" onclick="this.parentElement.remove()" class="text-rose-400 hover:text-rose-300 px-2 text-xs cursor-pointer">✕</button>
+            `;
+            container.appendChild(div);
+        }
+
+        async function handleRSVPSubmit(e) {
+            e.preventDefault();
+            const party = getActiveParty();
+            const form = e.target;
+            const name = document.getElementById('rsvpName').value.trim();
+            const status = document.getElementById('rsvpStatus').value;
+            const eta = document.getElementById('rsvpETA').value;
+            const diet = document.getElementById('rsvpDiet').value;
+            const buffet = document.getElementById('rsvpBuffet').value.trim();
+            const plusOnes = Array.from(document.querySelectorAll('.plus-one-input')).map(i => i.value.trim()).filter(Boolean);
+            const btn = form.querySelector('button[type="submit"]');
+            if (btn) btn.disabled = true;
+
+            let guest;
+            try {
+                guest = await api('rsvp', { p_id: party.id, p_guest: { name, status, eta, diet, buffet, plusOnes } });
+            } catch (err) {
+                if (btn) btn.disabled = false;
+                return;
+            }
+            if (btn) btn.disabled = false;
+
+            document.getElementById('plusOneContainer').innerHTML = '';
+            form.reset();
+            scheduleRefresh(0);
+
+            if (status !== 'declined') {
+                showTicketModal(guest);
+                showToast('Anmeldung gespeichert & Ticket erstellt! 🎉');
+            } else {
+                showToast('Schade! Deine Absage wurde vermerkt.');
+            }
+        }
+
+        function filterTicketNames() {
+            const query = document.getElementById('searchTicketInput').value.trim().toLowerCase();
+            const resultsBox = document.getElementById('ticketSearchResults');
+            const party = getActiveParty();
+            if (!query || !party) { resultsBox.classList.add('hidden'); return; }
+
+            const matches = party.guests.filter(g => g.name.toLowerCase().includes(query));
+            resultsBox.innerHTML = '';
+            if (matches.length === 0) {
+                resultsBox.innerHTML = `<div class="p-3 text-xs text-slate-400">Kein Ticket gefunden</div>`;
+            } else {
+                matches.forEach(g => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = 'w-full text-left px-3.5 py-2.5 text-xs text-white hover:bg-slate-700 flex justify-between items-center border-b border-slate-700/50 last:border-0 cursor-pointer';
+                    btn.innerHTML = `<span>${escapeHTML(g.name)}</span><span class="text-emerald-400 font-bold">Ticket öffnen →</span>`;
+                    btn.onclick = () => { showTicketModal(g); resultsBox.classList.add('hidden'); };
+                    resultsBox.appendChild(btn);
+                });
+            }
+            resultsBox.classList.remove('hidden');
+        }
+
+        function showTicketModal(guest) {
+            const party = getActiveParty();
+            document.getElementById('ticketGuestName').textContent = guest.name;
+            document.getElementById('ticketPartyTitle').textContent = party.title;
+            document.getElementById('ticketTableDisplay').textContent = `Tisch: ${guest.table || 'Nicht zugewiesen'}`;
+            document.getElementById('ticketPlusOneDisplay').textContent = guest.plusOnes?.length
+                ? `Inkl. Begleitung: ${guest.plusOnes.join(', ')}`
+                : 'Einzelticket';
+
+            const vipBox = document.getElementById('ticketVipBadgeContainer');
+            if (guest.isVip) vipBox.classList.remove('hidden'); else vipBox.classList.add('hidden');
+
+            const qrContainer = document.getElementById('ticketQRCodeContainer');
+            qrContainer.innerHTML = '';
+            if (typeof QRCode !== 'undefined') {
+                new QRCode(qrContainer, {
+                    text: JSON.stringify({ partyId: party.id, guestId: guest.id, name: guest.name }),
+                    width: 150, height: 150
+                });
+            }
+            document.getElementById('modalTicket').classList.remove('hidden');
+        }
+
+        function closeTicketModal() { document.getElementById('modalTicket').classList.add('hidden'); }
+
+        function downloadTicketImage() {
+            if (typeof html2canvas === 'undefined') return;
+            html2canvas(document.getElementById('ticketDownloadArea'), { backgroundColor: '#020617' }).then(canvas => {
+                const link = document.createElement('a');
+                link.download = 'Party-Ticket.png';
+                link.href = canvas.toDataURL();
+                link.click();
+            });
+        }
+
+        function renderBuffetList() {
+            const party = getActiveParty();
+            const list = document.getElementById('buffetList');
+            const items = party.guests.filter(g => g.status !== 'declined' && g.buffet);
+            if (items.length === 0) {
+                list.innerHTML = `<li class="text-slate-500 italic">Noch keine Mitbringsel eingetragen.</li>`;
+                return;
+            }
+            list.innerHTML = items.map(g => `
+                <li class="bg-slate-900/70 px-3 py-2 rounded-xl border border-slate-800 flex justify-between items-center">
+                    <span class="font-semibold text-emerald-400">${escapeHTML(g.buffet)}</span>
+                    <span class="text-[10px] text-slate-400">von ${escapeHTML(g.name)}</span>
+                </li>
+            `).join('');
+        }
+
+        function downloadCalendarICS() {
+            const party = getActiveParty();
+            const dt = (party.date || '2026-12-19T19:00').replace(/[-:]/g, '') + '00';
+            const ics = `BEGIN:VCALENDAR\nVERSION:2.0\nBEGIN:VEVENT\nSUMMARY:${party.title}\nDTSTART:${dt}\nLOCATION:${party.location}\nDESCRIPTION:${party.description}\nEND:VEVENT\nEND:VCALENDAR`;
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
+            a.download = `${party.title}.ics`;
+            a.click();
+        }
+
+        function openMapsLocation() {
+            window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(getActiveParty().location)}`, '_blank');
+        }
+
+        function openWhatsappGroup() {
+            const url = getActiveParty().whatsappUrl;
+            if (url) window.open(url, '_blank');
+            else showToast('Noch kein WhatsApp-Link im Admin-Bereich hinterlegt.', true);
+        }
+
+        function openMuttizettelModal() { document.getElementById('modalMuttizettel').classList.remove('hidden'); }
+        function closeMuttizettelModal() { document.getElementById('modalMuttizettel').classList.add('hidden'); }
+
+        function downloadMuttizettel() {
+            const party = getActiveParty();
+            const minor = document.getElementById('mzMinorName').value.trim();
+            const dob = document.getElementById('mzMinorDob').value;
+            const parent = document.getElementById('mzParentName').value.trim();
+            const phone = document.getElementById('mzParentPhone').value.trim();
+            const guardian = document.getElementById('mzGuardianName').value.trim();
+            if (!minor || !parent || !guardian) { showToast('Bitte fülle alle Pflichtfelder aus.', true); return; }
+
+            const content = `MUTTIZETTEL (JUSCHG)\nVeranstaltung: ${party.title} (${party.date})\nU18-Gast: ${minor} (geb. ${dob})\nErziehungsberechtigte/r: ${parent} (Tel.: ${phone})\nBegleitperson (Ü18): ${guardian}\nUnterschrift: ________________________`;
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([content], { type: 'text/plain;charset=utf-8' }));
+            a.download = `Muttizettel_${minor.replace(/\s+/g, '_')}.txt`;
+            a.click();
+            closeMuttizettelModal();
+            showToast('Muttizettel heruntergeladen!');
+        }
+
+        function handleAddConfession(e) {
+            e.preventDefault();
+            const party = getActiveParty();
+            const author = document.getElementById('confessionAuthor').value.trim() || 'Anonym';
+            const text = document.getElementById('confessionText').value.trim();
+            party.confessions.unshift({ id: 'c-' + Date.now(), author, text, likes: 0 });
+            sync('guest_add', { p_id: party.id, p_section: 'confessions', p_item: { author, text } });
+            renderConfessions();
+            renderAdminModeration();
+            document.getElementById('confessionText').value = '';
+        }
+
+        function renderConfessions() {
+            const container = document.getElementById('confessionsContainer');
+            container.innerHTML = getActiveParty().confessions.map(c => `
+                <div class="bg-slate-900/80 border border-slate-800 p-4 rounded-2xl flex flex-col justify-between space-y-3">
+                    <p class="text-xs text-slate-200 italic">"${escapeHTML(c.text)}"</p>
+                    <div class="flex items-center justify-between border-t border-slate-800/60 pt-2">
+                        <span class="text-[10px] font-bold text-rose-400">~ ${escapeHTML(c.author)}</span>
+                        <button type="button" onclick="likeConfession('${c.id}')" class="text-xs bg-slate-800 hover:bg-slate-700 text-rose-400 font-bold px-2.5 py-1 rounded-lg border border-slate-700 transition cursor-pointer">❤️ ${c.likes}</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function likeConfession(id) {
+            const c = getActiveParty().confessions.find(x => x.id === id);
+            if (c) { c.likes++; sync('guest_increment', { p_id: appData.activePartyId, p_section: 'confessions', p_item_id: id }); renderConfessions(); }
+        }
+
+        function handleAddSongWish(e) {
+            e.preventDefault();
+            const party = getActiveParty();
+            const input = document.getElementById('songWishInput');
+            const title = input.value.trim();
+            if (!title) return;
+            party.songs.push({ id: 's-' + Date.now(), title, votes: 1 });
+            input.value = '';
+            sync('guest_add', { p_id: party.id, p_section: 'songs', p_item: { title } });
+            renderSongs();
+            renderAdminDJ();
+            showToast('Songwunsch hinzugefügt! 🎵');
+        }
+
+        function voteSong(id) {
+            const s = getActiveParty().songs.find(x => x.id === id);
+            if (s) { s.votes++; sync('guest_increment', { p_id: appData.activePartyId, p_section: 'songs', p_item_id: id }); renderSongs(); renderAdminDJ(); }
+        }
+
+        function renderSongs() {
+            const sorted = [...getActiveParty().songs].sort((a, b) => b.votes - a.votes);
+            document.getElementById('songWishesContainer').innerHTML = sorted.map(s => `
+                <div class="bg-slate-900/80 border border-slate-800 p-3.5 rounded-2xl flex items-center justify-between gap-3">
+                    <span class="text-xs font-semibold text-white truncate"><i class="fa-solid fa-compact-disc text-emerald-400 mr-2"></i>${escapeHTML(s.title)}</span>
+                    <button type="button" onclick="voteSong('${s.id}')" class="bg-slate-800 hover:bg-emerald-600 text-emerald-400 hover:text-white text-xs font-bold px-3 py-1.5 rounded-xl border border-slate-700 transition shrink-0 cursor-pointer">🔥 ${s.votes}</button>
+                </div>
+            `).join('');
+        }
+
+        function handleImageUpload(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            e.target.value = '';
+            const reader = new FileReader();
+            reader.onload = ev => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    const maxDim = 900;
+                    let w = img.width, h = img.height;
+                    if (w > maxDim || h > maxDim) {
+                        if (w > h) { h = Math.round((h * maxDim) / w); w = maxDim; }
+                        else { w = Math.round((w * maxDim) / h); h = maxDim; }
+                    }
+                    canvas.width = w;
+                    canvas.height = h;
+                    canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+                    const compressed = canvas.toDataURL('image/jpeg', 0.78);
+                    const party = getActiveParty();
+                    const tmpId = 'tmp-' + Date.now();
+                    photoCache[tmpId] = compressed;
+                    party.photos.unshift({ id: tmpId, url: compressed });
+                    sync('add_photo', { p_id: party.id, p_data: compressed }).then(newId => { if (newId) photoCache[newId] = compressed; });
+                    renderPhotos();
+                    renderAdminModeration();
+                    showToast('Foto hochgeladen! 📸');
+                };
+                img.src = ev.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function renderPhotos() {
+            const photos = getActiveParty().photos.filter(p => p.url);
+            const gallery = document.getElementById('photoGallery');
+            if (photos.length === 0) {
+                gallery.innerHTML = `<p class="text-xs text-slate-500 col-span-3 italic">Noch keine Party-Fotos vorhanden.</p>`;
+                return;
+            }
+            gallery.innerHTML = photos.map(p => `
+                <div class="aspect-square rounded-xl overflow-hidden border border-slate-800 bg-slate-900">
+                    <img src="${p.url}" class="w-full h-full object-cover hover:scale-105 transition duration-300">
+                </div>
+            `).join('');
+        }
+
+        function handleAddGuestbookEntry(e) {
+            e.preventDefault();
+            const party = getActiveParty();
+            const entry = {
+                id: 'gb-' + Date.now(),
+                author: document.getElementById('gbAuthor').value.trim(),
+                emoji: document.getElementById('gbEmoji').value.trim() || '🥂',
+                message: document.getElementById('gbMessage').value.trim()
+            };
+            party.guestbook.unshift(entry);
+            sync('guest_add', { p_id: party.id, p_section: 'guestbook', p_item: entry });
+            renderGuestbook();
+            renderAdminModeration();
+            e.target.reset();
+            showToast('Gästebucheintrag gespeichert!');
+        }
+
+        function renderGuestbook() {
+            document.getElementById('guestbookEntries').innerHTML = getActiveParty().guestbook.map(g => `
+                <div class="bg-slate-900/70 p-3.5 rounded-2xl border border-slate-800 space-y-1">
+                    <div class="flex justify-between items-center text-xs">
+                        <span class="font-bold text-emerald-400">${escapeHTML(g.author)}</span>
+                        <span>${escapeHTML(g.emoji)}</span>
+                    </div>
+                    <p class="text-xs text-slate-300">${escapeHTML(g.message)}</p>
+                </div>
+            `).join('');
+        }
+
+        // Prüft das Passwort in der Datenbank und merkt es sich auf diesem Gerät
+        async function unlockWithPassword(inputId, needAdmin) {
+            const party = getActiveParty();
+            if (!party || !sb) return false;
+            const input = document.getElementById(inputId);
+            const pass = input.value;
+            let data;
+            try { data = await api('get_party', { p_id: party.id, p_pass: pass }); } catch (e) { return false; }
+            const ok = data && (needAdmin ? data.role === 'admin' : (data.role === 'admin' || data.role === 'bouncer'));
+            if (!ok) { showToast(needAdmin ? 'Falsches Admin-Passwort!' : 'Falsches Passwort!', true); return false; }
+            partyAuth(party.id)[data.role] = pass;
+            saveData();
+            input.value = '';
+            await fetchParty(party.id);
+            applyRoleUI();
+            updateAppView();
+            return true;
+        }
+
+        async function unlockBouncerView() {
+            if (await unlockWithPassword('bouncerPassInput', false)) {
+                renderBouncerGuestList();
+                showToast('Türsteher-Modus entsperrt');
+            }
+        }
+
+        function toggleQRScanner() { isScannerRunning ? stopQRScanner() : startQRScanner(); }
+
+        function startQRScanner() {
+            if (typeof Html5Qrcode === 'undefined') return;
+            const btn = document.getElementById('btnToggleScanner');
+            html5QrCode = new Html5Qrcode('qr-reader');
+            html5QrCode.start({ facingMode: 'environment' }, { fps: 10, qrbox: { width: 200, height: 200 } }, handleScannedQR, () => {})
+                .then(() => {
+                    isScannerRunning = true;
+                    btn.textContent = 'Kamera stoppen';
+                    btn.classList.replace('bg-emerald-600', 'bg-rose-600');
+                }).catch(err => showToast('Kamera-Fehler: ' + err, true));
+        }
+
+        function stopQRScanner() {
+            const btn = document.getElementById('btnToggleScanner');
+            if (html5QrCode && isScannerRunning) {
+                html5QrCode.stop().then(() => {
+                    isScannerRunning = false;
+                    btn.textContent = 'Kamera starten';
+                    btn.classList.replace('bg-rose-600', 'bg-emerald-600');
+                }).catch(() => {});
+            }
+        }
+
+        function handleScannedQR(rawText) {
+            const party = getActiveParty();
+            const msgBox = document.getElementById('scannerResultMsg');
+            let guest = null;
+            try {
+                const parsed = JSON.parse(rawText);
+                guest = party.guests.find(g => g.id === parsed.guestId || g.name.toLowerCase() === parsed.name?.toLowerCase());
+            } catch {
+                guest = party.guests.find(g => g.name.toLowerCase() === rawText.toLowerCase());
+            }
+            msgBox.classList.remove('hidden');
+            if (!guest) {
+                msgBox.className = 'p-3 rounded-xl text-xs font-bold text-center bg-rose-500/20 text-rose-400 border border-rose-500/30';
+                msgBox.textContent = '❌ Ungültiges Ticket!';
+                return;
+            }
+            if (!guest.checkedIn) {
+                toggleCheckIn(guest.id);
+                msgBox.className = 'p-3 rounded-xl text-xs font-bold text-center bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
+                msgBox.textContent = `✅ Willkommen, ${guest.name}${guest.plusOnes?.length ? ` (+${guest.plusOnes.length})` : ''}!`;
+            } else {
+                msgBox.className = 'p-3 rounded-xl text-xs font-bold text-center bg-amber-500/20 text-amber-400 border border-amber-500/30';
+                msgBox.textContent = `⚠️ ${guest.name} ist bereits eingecheckt!`;
+            }
+        }
+
+        function setBouncerFilter(filter) { bouncerFilter = filter; renderBouncerGuestList(); }
+
+        function playCheckinSound() {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain); gain.connect(ctx.destination);
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(523.25, ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(1046.50, ctx.currentTime + 0.25);
+                gain.gain.setValueAtTime(0.25, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.25);
+                osc.start(); osc.stop(ctx.currentTime + 0.25);
+            } catch (e) {}
+        }
+
+        function toggleCheckIn(guestId) {
+            const guest = getActiveParty().guests.find(g => g.id === guestId);
+            if (guest) {
+                guest.checkedIn = !guest.checkedIn;
+                if (guest.checkedIn) {
+                    playCheckinSound();
+                    if (typeof confetti === 'function') confetti({ particleCount: 80, spread: 60, origin: { y: 0.6 } });
+                }
+                sync('bouncer_set_guest', { p_id: appData.activePartyId, p_pass: staffPass(), p_gid: guestId, p_patch: { checkedIn: guest.checkedIn } });
+                renderBouncerGuestList();
+            }
+        }
+
+        function toggleGuestPaid(guestId) {
+            const guest = getActiveParty().guests.find(g => g.id === guestId);
+            if (guest) {
+                guest.paid = !guest.paid;
+                sync('bouncer_set_guest', { p_id: appData.activePartyId, p_pass: staffPass(), p_gid: guestId, p_patch: { paid: guest.paid } });
+                renderBouncerGuestList();
+                renderAdminGuestTable();
+            }
+        }
+
+        function renderBouncerGuestList() {
+            const party = getActiveParty();
+            if (!party) return;
+            const container = document.getElementById('bouncerGuestList');
+            const search = (document.getElementById('bouncerSearchInput')?.value || '').toLowerCase();
+            const activeGuests = party.guests.filter(g => g.status !== 'declined');
+
+            const insidePersons = activeGuests.filter(g => g.checkedIn).reduce((acc, g) => acc + 1 + (g.plusOnes?.length || 0), 0);
+            const totalPersons = activeGuests.reduce((acc, g) => acc + 1 + (g.plusOnes?.length || 0), 0);
+            document.getElementById('counterCheckedIn').textContent = insidePersons;
+            document.getElementById('counterTotal').textContent = totalPersons;
+
+            const filtered = activeGuests.filter(g => {
+                const matchesName = g.name.toLowerCase().includes(search) || (g.plusOnes || []).some(p => p.toLowerCase().includes(search));
+                if (bouncerFilter === 'inside') return matchesName && g.checkedIn;
+                if (bouncerFilter === 'pending') return matchesName && !g.checkedIn;
+                return matchesName;
+            });
+
+            container.innerHTML = filtered.map(g => `
+                <div class="p-3.5 rounded-2xl border flex flex-wrap items-center justify-between gap-3 bg-slate-900/80 ${g.checkedIn ? 'border-emerald-500/40' : 'border-slate-800'}">
+                    <div class="space-y-1">
+                        <p class="text-sm font-bold text-white flex flex-wrap items-center gap-2">
+                            ${escapeHTML(g.name)}
+                            ${g.isVip ? '<span class="vip-badge px-2 py-0.5 rounded-full text-[9px]">VIP</span>' : ''}
+                            ${g.status === 'maybe' ? '<span class="bg-amber-500/20 text-amber-400 px-2 py-0.5 rounded-full text-[9px]">Vielleicht</span>' : ''}
+                        </p>
+                        <p class="text-xs text-slate-400">
+                            Tisch: ${escapeHTML(g.table || 'Offen')} • Ankunft: ${escapeHTML(g.eta || '-')}
+                            ${g.plusOnes?.length ? `<span class="text-emerald-400 font-semibold"> | +${g.plusOnes.length} (${g.plusOnes.map(escapeHTML).join(', ')})</span>` : ''}
+                        </p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" onclick="toggleGuestPaid('${g.id}')" class="px-3 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${g.paid ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400' : 'bg-slate-800 border-slate-700 text-slate-400'}">
+                            ${g.paid ? '💶 Bezahlt' : '💶 Offen'}
+                        </button>
+                        <button type="button" onclick="toggleCheckIn('${g.id}')" class="px-4 py-2 rounded-xl text-xs font-bold transition cursor-pointer ${g.checkedIn ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 hover:bg-slate-700 text-slate-200'}">
+                            ${g.checkedIn ? '✓ Drinnen' : 'Einchecken'}
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function unlockAdminView() {
+            if (await unlockWithPassword('adminPassInput', true)) {
+                fillAdminSettingsForm();
+                renderAdminAll();
+                showToast('Admin-Bereich entsperrt');
+            }
+        }
+
+        function switchAdminTab(tabName) {
+            document.querySelectorAll('.admin-tab-panel').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('.admin-tab-btn').forEach(btn => {
+                btn.classList.remove('bg-emerald-500', 'text-slate-950');
+                btn.classList.add('bg-slate-800', 'text-slate-300');
+            });
+            document.getElementById(`adminTab-${tabName}`)?.classList.remove('hidden');
+            const btn = document.getElementById(`adminTabBtn-${tabName}`);
+            if (btn) { btn.classList.add('bg-emerald-500', 'text-slate-950'); btn.classList.remove('bg-slate-800', 'text-slate-300'); }
+        }
+
+        function fillAdminSettingsForm() {
+            const p = getActiveParty();
+            document.getElementById('editPartyTitle').value = p.title || '';
+            document.getElementById('editPartyCategory').value = p.category || '';
+            document.getElementById('editPartyDesc').value = p.description || '';
+            document.getElementById('editPartyDate').value = p.date || '';
+            document.getElementById('editPartyLocation').value = p.location || '';
+            document.getElementById('editPartyFee').value = p.entryFee || '';
+            document.getElementById('editPartyWhatsapp').value = p.whatsappUrl || '';
+            document.getElementById('editHost1').value = p.host1 || '';
+            document.getElementById('editHost2').value = p.host2 || '';
+            document.getElementById('editAdminPass').value = adminPass() || '';
+            document.getElementById('editBouncerPass').value = p.bouncerPass || '';
+        }
+
+        function savePartyMasterData(e) {
+            e.preventDefault();
+            const p = getActiveParty();
+            p.title = document.getElementById('editPartyTitle').value.trim();
+            p.category = document.getElementById('editPartyCategory').value.trim();
+            p.description = document.getElementById('editPartyDesc').value.trim();
+            p.date = document.getElementById('editPartyDate').value;
+            p.location = document.getElementById('editPartyLocation').value.trim();
+            p.entryFee = document.getElementById('editPartyFee').value.trim();
+            p.whatsappUrl = document.getElementById('editPartyWhatsapp').value.trim();
+            p.host1 = document.getElementById('editHost1').value.trim() || 'Host 1';
+            p.host2 = document.getElementById('editHost2').value.trim() || 'Host 2';
+            const newAdmin = document.getElementById('editAdminPass').value.trim();
+            const newBouncer = document.getElementById('editBouncerPass').value.trim();
+            const oldAdmin = adminPass();
+            sync('admin_update_info', { p_id: p.id, p_pass: oldAdmin, p_info: infoOf(p) });
+            if (newAdmin !== oldAdmin || newBouncer !== p.bouncerPass) {
+                api('admin_set_passwords', { p_id: p.id, p_pass: oldAdmin, p_new_admin: newAdmin, p_new_bouncer: newBouncer })
+                    .then(() => {
+                        partyAuth(p.id).admin = newAdmin;
+                        p.bouncerPass = newBouncer;
+                        saveData();
+                        showToast('Passwörter geändert 🔐');
+                    }).catch(() => fillAdminSettingsForm());
+            }
+            updateAppView();
+            showToast('Stammdaten gespeichert! 💾');
+        }
+
+        function infoOf(p) {
+            const keys = ['title', 'category', 'date', 'location', 'description', 'entryFee', 'whatsappUrl', 'announcement', 'host1', 'host2'];
+            const o = {};
+            keys.forEach(k => { o[k] = p[k] || ''; });
+            return o;
+        }
+
+        // Admin-Änderung an einer Liste (Gäste, Tische, Songs, ...)
+        function adminItem(section, action, itemId, item) {
+            return sync('admin_item', { p_id: appData.activePartyId, p_pass: adminPass(), p_section: section, p_action: action, p_item_id: itemId || null, p_item: item || null });
+        }
+
+        function publishAnnouncement() {
+            const p = getActiveParty();
+            p.announcement = document.getElementById('adminAnnouncementInput').value.trim();
+            sync('admin_update_info', { p_id: p.id, p_pass: adminPass(), p_info: { announcement: p.announcement } });
+            updateAppView();
+            showToast('Live-Durchsage gesendet! 📣');
+        }
+
+        function clearAnnouncement() {
+            const p = getActiveParty();
+            if (p.role === 'admin') {
+                sync('admin_update_info', { p_id: p.id, p_pass: adminPass(), p_info: { announcement: '' } });
+                p.announcement = '';
+            } else {
+                // Gäste blenden die Durchsage nur bei sich aus
+                local.dismissedAnnouncement = p.announcement;
+                saveData();
+            }
+            updateAppView();
+        }
+
+        function renderAdminAll() {
+            renderAdminGuestTable();
+            renderSeatingTables();
+            renderAdminDJ();
+            renderAdminModeration();
+            renderDrinkCalculator();
+            renderFinances();
+            renderShifts();
+        }
+
+        function renderAdminGuestTable() {
+            const party = getActiveParty();
+            const tbody = document.getElementById('adminGuestTableBody');
+            if (!tbody) return;
+            tbody.innerHTML = party.guests.map(g => `
+                <tr>
+                    <td class="p-3">
+                        <div class="font-bold text-white flex items-center gap-1.5">
+                            ${escapeHTML(g.name)}
+                            ${g.isVip ? '<span class="text-[10px] text-amber-400">🏆</span>' : ''}
+                        </div>
+                        ${g.plusOnes?.length ? `<div class="text-[10px] text-emerald-400">+${g.plusOnes.length}: ${g.plusOnes.map(escapeHTML).join(', ')}</div>` : ''}
+                    </td>
+                    <td class="p-3">${g.status === 'attending' ? '✅ Zusage' : g.status === 'maybe' ? '❓ Vielleicht' : '❌ Absage'}</td>
+                    <td class="p-3 text-slate-400">${g.eta || '-'} | ${g.diet || '-'}</td>
+                    <td class="p-3">
+                        <button type="button" onclick="toggleGuestPaid('${g.id}')" class="px-2 py-1 rounded-lg text-[10px] font-bold cursor-pointer ${g.paid ? 'bg-emerald-500/20 text-emerald-400' : 'bg-slate-800 text-slate-400'}">
+                            ${g.paid ? 'Ja' : 'Nein'}
+                        </button>
+                    </td>
+                    <td class="p-3">
+                        <select onchange="assignGuestTable('${g.id}', this.value)" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs text-white">
+                            <option value="Nicht zugewiesen">Offen</option>
+                            ${party.seating.map(t => `<option value="${escapeHTML(t.name)}" ${g.table === t.name ? 'selected' : ''}>${escapeHTML(t.name)}</option>`).join('')}
+                        </select>
+                    </td>
+                    <td class="p-3 text-right"><button type="button" onclick="deleteGuest('${g.id}')" class="text-rose-400 hover:text-rose-300 cursor-pointer"><i class="fa-solid fa-trash"></i></button></td>
+                </tr>
+            `).join('');
+        }
+
+        function assignGuestTable(guestId, tableName) {
+            const party = getActiveParty();
+            const guest = party.guests.find(g => g.id === guestId);
+            if (!guest) return;
+            guest.table = tableName;
+            adminItem('guests', 'patch', guestId, { table: tableName });
+            renderSeatingTables();
+            renderAdminGuestTable();
+            showToast(`Tisch aktualisiert: ${tableName}`);
+        }
+
+        function deleteGuest(guestId) {
+            const party = getActiveParty();
+            party.guests = party.guests.filter(g => g.id !== guestId);
+            adminItem('guests', 'delete', guestId);
+            updateAppView();
+            showToast('Gast entfernt');
+        }
+
+        function exportGuestsCSV() {
+            const party = getActiveParty();
+            const rows = [['Name', 'Begleitpersonen', 'Status', 'ETA', 'Ernaehrung', 'Bezahlt', 'Tisch', 'Eingecheckt']];
+            party.guests.forEach(g => rows.push([
+                g.name,
+                (g.plusOnes || []).join(', '),
+                g.status,
+                g.eta || '',
+                g.diet || '',
+                g.paid ? 'Ja' : 'Nein',
+                g.table || '',
+                g.checkedIn ? 'Ja' : 'Nein'
+            ]));
+            const a = document.createElement('a');
+            a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(rows.map(r => r.join(';')).join('\n'));
+            a.download = `Gaesteliste_${party.title}.csv`;
+            a.click();
+        }
+
+        function handleAddTableForm(e) {
+            e.preventDefault();
+            const party = getActiveParty();
+            const nameInput = document.getElementById('newTableNameInput');
+            const seatsInput = document.getElementById('newTableSeatsInput');
+            const name = nameInput.value.trim();
+            const seats = parseInt(seatsInput.value, 10) || 6;
+            if (!name) return;
+            const table = { id: 't-' + Date.now(), name, seats, guests: [] };
+            party.seating.push(table);
+            nameInput.value = '';
+            adminItem('seating', 'add', null, table);
+            renderSeatingTables();
+            renderAdminGuestTable();
+            showToast(`Tisch "${name}" angelegt`);
+        }
+
+        function deleteTable(tableId) {
+            const party = getActiveParty();
+            const table = party.seating.find(t => t.id === tableId);
+            if (!table) return;
+            party.guests.forEach(g => {
+                if (g.table === table.name) { g.table = 'Nicht zugewiesen'; adminItem('guests', 'patch', g.id, { table: 'Nicht zugewiesen' }); }
+            });
+            party.seating = party.seating.filter(t => t.id !== tableId);
+            adminItem('seating', 'delete', tableId);
+            renderSeatingTables();
+            renderAdminGuestTable();
+            showToast('Tisch gelöscht');
+        }
+
+        function renderSeatingTables() {
+            const party = getActiveParty();
+            const container = document.getElementById('seatingTablesContainer');
+            if (!container) return;
+            const unassigned = party.guests.filter(g => g.status !== 'declined' && (!g.table || g.table === 'Nicht zugewiesen'));
+
+            container.innerHTML = party.seating.map(t => {
+                const assignedGuests = party.guests.filter(g => g.status !== 'declined' && g.table === t.name);
+                const usedSeats = assignedGuests.reduce((acc, g) => acc + 1 + (g.plusOnes?.length || 0), 0);
+                return `
+                    <div class="bg-slate-900 border border-slate-800 p-4 rounded-2xl space-y-3 flex flex-col justify-between">
+                        <div class="space-y-2">
+                            <div class="flex justify-between items-center border-b border-slate-800 pb-2">
+                                <h4 class="font-bold text-white text-sm">${escapeHTML(t.name)}</h4>
+                                <div class="flex items-center gap-2">
+                                    <span class="text-xs font-bold ${usedSeats > t.seats ? 'text-rose-400' : 'text-emerald-400'}">${usedSeats} / ${t.seats} Plätze</span>
+                                    <button type="button" onclick="deleteTable('${t.id}')" class="text-slate-500 hover:text-rose-400 text-xs cursor-pointer">✕</button>
+                                </div>
+                            </div>
+                            <div class="space-y-1.5">
+                                ${assignedGuests.length > 0
+                                    ? assignedGuests.map(g => `
+                                        <div class="flex items-center justify-between bg-slate-950 px-2.5 py-1.5 rounded-lg text-xs">
+                                            <span class="text-slate-200">${escapeHTML(g.name)} ${g.plusOnes?.length ? `(+${g.plusOnes.length})` : ''}</span>
+                                            <button type="button" onclick="assignGuestTable('${g.id}', 'Nicht zugewiesen')" class="text-rose-400 hover:text-rose-300 text-[10px] cursor-pointer">Entfernen</button>
+                                        </div>
+                                    `).join('')
+                                    : '<p class="text-xs text-slate-500 italic py-1">Noch keine Gäste zugewiesen</p>'
+                                }
+                            </div>
+                        </div>
+                        ${unassigned.length > 0 ? `
+                            <select onchange="if(this.value) assignGuestTable(this.value, '${escapeHTML(t.name)}')" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs text-slate-300">
+                                <option value="">+ Gast an diesen Tisch setzen...</option>
+                                ${unassigned.map(g => `<option value="${g.id}">${escapeHTML(g.name)} ${g.plusOnes?.length ? `(+${g.plusOnes.length})` : ''}</option>`).join('')}
+                            </select>
+                        ` : ''}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderAdminDJ() {
+            const list = document.getElementById('adminDJList');
+            if (!list) return;
+            const sorted = [...getActiveParty().songs].sort((a, b) => b.votes - a.votes);
+            list.innerHTML = sorted.length ? sorted.map((s, idx) => `
+                <div class="bg-slate-900 border border-slate-800 p-3 rounded-xl flex justify-between items-center text-xs">
+                    <span><strong class="text-emerald-400 mr-2">#${idx + 1}</strong> ${escapeHTML(s.title)}</span>
+                    <div class="flex items-center gap-3">
+                        <span class="font-bold text-amber-400">${s.votes} Votes</span>
+                        <button type="button" onclick="deleteSong('${s.id}')" class="text-rose-400 hover:text-rose-300 cursor-pointer"><i class="fa-solid fa-trash"></i></button>
+                    </div>
+                </div>
+            `).join('') : '<p class="text-xs text-slate-500 italic">Keine Songwünsche vorhanden.</p>';
+        }
+
+        function deleteSong(id) {
+            const party = getActiveParty();
+            party.songs = party.songs.filter(s => s.id !== id);
+            adminItem('songs', 'delete', id);
+            renderSongs();
+            renderAdminDJ();
+            showToast('Song gelöscht');
+        }
+
+        function renderAdminModeration() {
+            const party = getActiveParty();
+            const confList = document.getElementById('adminConfessionsList');
+            const gbList = document.getElementById('adminGuestbookList');
+            if (confList) {
+                confList.innerHTML = party.confessions.length ? party.confessions.map(c => `
+                    <div class="bg-slate-900 border border-slate-800 p-3 rounded-xl flex justify-between items-start gap-2 text-xs">
+                        <div><strong class="text-rose-400">${escapeHTML(c.author)}:</strong> <span class="text-slate-300">${escapeHTML(c.text)}</span></div>
+                        <button type="button" onclick="deleteConfession('${c.id}')" class="text-rose-400 shrink-0 cursor-pointer">✕</button>
+                    </div>
+                `).join('') : '<p class="text-xs text-slate-500 italic">Keine Einträge.</p>';
+            }
+            if (gbList) {
+                gbList.innerHTML = party.guestbook.length ? party.guestbook.map(g => `
+                    <div class="bg-slate-900 border border-slate-800 p-3 rounded-xl flex justify-between items-start gap-2 text-xs">
+                        <div><strong class="text-emerald-400">${escapeHTML(g.author)}:</strong> <span class="text-slate-300">${escapeHTML(g.message)}</span></div>
+                        <button type="button" onclick="deleteGuestbookEntry('${g.id}')" class="text-rose-400 shrink-0 cursor-pointer">✕</button>
+                    </div>
+                `).join('') : '<p class="text-xs text-slate-500 italic">Keine Einträge.</p>';
+            }
+        }
+
+        function deleteConfession(id) {
+            const party = getActiveParty();
+            party.confessions = party.confessions.filter(c => c.id !== id);
+            adminItem('confessions', 'delete', id);
+            renderConfessions();
+            renderAdminModeration();
+        }
+
+        function deleteGuestbookEntry(id) {
+            const party = getActiveParty();
+            party.guestbook = party.guestbook.filter(g => g.id !== id);
+            adminItem('guestbook', 'delete', id);
+            renderGuestbook();
+            renderAdminModeration();
+        }
+
+        function renderDrinkCalculator() {
+            let headcount = 0;
+            getActiveParty().guests.filter(g => g.status === 'attending').forEach(g => {
+                headcount += 1 + (g.plusOnes ? g.plusOnes.length : 0);
+            });
+            const label = document.getElementById('drinkHeadcountLabel');
+            if (label) label.textContent = headcount;
+            document.getElementById('calcBeer').textContent = Math.max(1, Math.ceil(headcount * 0.25)) + ' Kästen';
+            document.getElementById('calcWine').textContent = Math.max(1, Math.ceil(headcount * 0.4)) + ' Flaschen';
+            document.getElementById('calcSoft').textContent = Math.max(1, Math.ceil(headcount * 0.2)) + ' Kästen';
+            document.getElementById('calcWater').textContent = Math.max(1, Math.ceil(headcount * 0.15)) + ' Kästen';
+        }
+
+        function handleAddExpenseForm(e) {
+            e.preventDefault();
+            const party = getActiveParty();
+            const title = document.getElementById('expTitleInput').value.trim();
+            const amount = parseFloat(document.getElementById('expAmountInput').value);
+            const paidBy = document.getElementById('expPaidBySelect').value || party.host1;
+            if (title && !isNaN(amount)) {
+                const exp = { id: 'e-' + Date.now(), title, amount, paidBy };
+                party.expenses.push(exp);
+                e.target.reset();
+                adminItem('expenses', 'add', null, exp);
+                renderFinances();
+                showToast('Auslage eingetragen');
+            }
+        }
+
+        function deleteExpense(id) {
+            const party = getActiveParty();
+            party.expenses = party.expenses.filter(e => e.id !== id);
+            adminItem('expenses', 'delete', id);
+            renderFinances();
+        }
+
+        function renderFinances() {
+            const party = getActiveParty();
+            const tbody = document.getElementById('financeTableBody');
+            const paidSelect = document.getElementById('expPaidBySelect');
+            if (paidSelect) {
+                paidSelect.innerHTML = `
+                    <option value="${escapeHTML(party.host1)}">${escapeHTML(party.host1)}</option>
+                    <option value="${escapeHTML(party.host2)}">${escapeHTML(party.host2)}</option>
+                `;
+            }
+            if (!tbody) return;
+            let sumH1 = 0, sumH2 = 0;
+
+            tbody.innerHTML = party.expenses.map(e => {
+                if (e.paidBy.toLowerCase() === party.host2.toLowerCase()) sumH2 += e.amount;
+                else sumH1 += e.amount;
+                return `
+                    <tr>
+                        <td class="p-3">${escapeHTML(e.title)}</td>
+                        <td class="p-3 font-bold text-emerald-400">${e.amount.toFixed(2)} €</td>
+                        <td class="p-3">${escapeHTML(e.paidBy)}</td>
+                        <td class="p-3 text-right"><button type="button" onclick="deleteExpense('${e.id}')" class="text-rose-400 cursor-pointer">✕</button></td>
+                    </tr>
+                `;
+            }).join('');
+
+            const total = sumH1 + sumH2;
+            const diff = sumH1 - total / 2;
+            let balanceText = 'Alles ausgeglichen!';
+            if (diff > 0.01) balanceText = `👉 <strong>${escapeHTML(party.host2)}</strong> schuldet <strong>${escapeHTML(party.host1)}</strong> genau <strong>${diff.toFixed(2)} €</strong>`;
+            else if (diff < -0.01) balanceText = `👉 <strong>${escapeHTML(party.host1)}</strong> schuldet <strong>${escapeHTML(party.host2)}</strong> genau <strong>${Math.abs(diff).toFixed(2)} €</strong>`;
+
+            document.getElementById('financeSplitterResult').innerHTML = `
+                <div>Gesamtausgaben: <strong>${total.toFixed(2)} €</strong> (${escapeHTML(party.host1)}: ${sumH1.toFixed(2)} € | ${escapeHTML(party.host2)}: ${sumH2.toFixed(2)} €)</div>
+                <div class="text-emerald-400 pt-1">${balanceText}</div>
+            `;
+        }
+
+        function handleAddShiftForm(e) {
+            e.preventDefault();
+            const party = getActiveParty();
+            const input = document.getElementById('newShiftRoleInput');
+            const role = input.value.trim();
+            if (role) {
+                const shift = { id: 'sh-' + Date.now(), role, person: '' };
+                party.shifts.push(shift);
+                input.value = '';
+                adminItem('shifts', 'add', null, shift);
+                renderShifts();
+                showToast('Schicht hinzugefügt');
+            }
+        }
+
+        function deleteShift(id) {
+            const party = getActiveParty();
+            party.shifts = party.shifts.filter(s => s.id !== id);
+            adminItem('shifts', 'delete', id);
+            renderShifts();
+        }
+
+        function updateShiftPerson(id, val) {
+            const s = getActiveParty().shifts.find(x => x.id === id);
+            if (s) { s.person = val; adminItem('shifts', 'patch', id, { person: val }); }
+        }
+
+        function renderShifts() {
+            const container = document.getElementById('shiftsContainer');
+            if (!container) return;
+            container.innerHTML = getActiveParty().shifts.map(s => `
+                <div class="bg-slate-900 border border-slate-800 p-3.5 rounded-2xl flex items-center justify-between gap-2 text-xs">
+                    <span class="font-bold text-white">${escapeHTML(s.role)}</span>
+                    <div class="flex items-center gap-2">
+                        <input type="text" value="${escapeHTML(s.person || '')}" onchange="updateShiftPerson('${s.id}', this.value)" placeholder="Zuständige Person..." class="bg-slate-950 border border-slate-700 px-2.5 py-1.5 rounded-lg text-white w-36">
+                        <button type="button" onclick="deleteShift('${s.id}')" class="text-rose-400 hover:text-rose-300 cursor-pointer">✕</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function launchSlideshowMode() {
+            const party = getActiveParty();
+            document.getElementById('ssPartyTitle').textContent = party.title;
+            document.getElementById('slideshowOverlay').classList.remove('hidden');
+            const imgEl = document.getElementById('ssImage');
+            const noImgEl = document.getElementById('ssNoImg');
+            const pics = () => getActiveParty().photos.filter(p => p.url);
+
+            if (pics().length === 0) {
+                imgEl.classList.add('hidden');
+                noImgEl.classList.remove('hidden');
+                return;
+            }
+
+            noImgEl.classList.add('hidden');
+            imgEl.classList.remove('hidden');
+            let index = 0;
+            imgEl.src = pics()[0].url;
+            if (slideshowInterval) clearInterval(slideshowInterval);
+            slideshowInterval = setInterval(() => {
+                const list = pics();
+                if (!list.length) return;
+                index = (index + 1) % list.length;
+                imgEl.src = list[index].url;
+            }, 4000);
+        }
+
+        function closeSlideshowMode() {
+            if (slideshowInterval) clearInterval(slideshowInterval);
+            document.getElementById('slideshowOverlay').classList.add('hidden');
+        }
+
+        function escapeHTML(str) {
+            if (!str) return '';
+            return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
+        }
+    </script>
+</body>
+</html>
